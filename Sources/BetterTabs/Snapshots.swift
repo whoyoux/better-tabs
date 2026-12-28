@@ -16,9 +16,12 @@ enum Snapshots {
             for (state, isGranted, isInstalled) in [("usual", true, true), ("development", false, false)] {
                 let loginItem = LoginItem(service: SampleLoginService(), isInstalled: isInstalled)
                 loginItem.refresh()
+                let preferences = Preferences(defaults: UserDefaults(suiteName: "snapshots")!)
+                defer { UserDefaults.standard.removePersistentDomain(forName: "snapshots") }
+                preferences.showsThumbnails = !isGranted
                 let view = SettingsView(
-                    preferences: Preferences(defaults: UserDefaults(suiteName: "snapshots")!), loginItem: loginItem,
-                    permission: AccessibilityPermission(sample: isGranted)
+                    preferences: preferences, loginItem: loginItem,
+                    permission: AccessibilityPermission(sample: isGranted), capturePermission: CapturePermission()
                 )
                 try png(of: view, appearance: appearance).write(to: folder.appending(path: "settings-\(state)-\(name).png"))
             }
@@ -29,6 +32,11 @@ enum Snapshots {
                 view.show((0..<count).map { sampleTiles[$0 % sampleTiles.count] }, layout: layout, selected: min(1, count - 1))
                 try png(of: view, appearance: appearance).write(to: folder.appending(path: "panel-\(count)-\(name).png"))
             }
+            let view = SwitcherView()
+            let layout = PanelLayout(count: 7, in: CGSize(width: 1512, height: 800), thumbnails: true)
+            view.frame.size = layout.size
+            view.show(tilesWithThumbnails, layout: layout, selected: 1)
+            try png(of: view, appearance: appearance).write(to: folder.appending(path: "thumbnails-7-\(name).png"))
         }
     }
 
@@ -41,7 +49,7 @@ enum Snapshots {
         for _ in 1...3 {
             panel.orderOut(nil)
             let start = ContinuousClock.now
-            panel.show(tiles, selected: min(1, count - 1), tileSize: .medium)
+            panel.show(tiles, selected: min(1, count - 1), tileSize: .medium, thumbnails: false)
             CATransaction.flush()
             print("opened in", start.duration(to: .now))
         }
@@ -64,6 +72,31 @@ enum Snapshots {
             Tile(icon: icon(apps + "Calendar.app"), title: "December 2026", appName: "Calendar"),
         ]
     }()
+
+    /// Wide, narrow and missing pictures.
+    private static let tilesWithThumbnails: [Tile] = {
+        let sizes = [CGSize(width: 400, height: 250), CGSize(width: 400, height: 210), CGSize(width: 170, height: 250), nil,
+                     CGSize(width: 330, height: 250), CGSize(width: 400, height: 250), nil]
+        return zip(sampleTiles, sizes).map { tile, size in
+            var tile = tile
+            if let size { tile.thumbnail = samplePicture(size) }
+            return tile
+        }
+    }()
+
+    private static func samplePicture(_ size: CGSize) -> CGImage? {
+        let image = NSImage(size: size, flipped: true) { bounds in
+            NSColor(white: 0.97, alpha: 1).setFill()
+            bounds.fill()
+            NSColor(white: 0.85, alpha: 1).setFill()
+            CGRect(x: 0, y: 0, width: bounds.width, height: 24).fill()
+            for line in 0..<Int(bounds.height / 22) - 1 {
+                CGRect(x: 16, y: 38 + CGFloat(line) * 22, width: (bounds.width - 32) * (line % 3 == 2 ? 0.55 : 1), height: 8).fill()
+            }
+            return true
+        }
+        return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
 
     private static func png(of view: some View, appearance: NSAppearance.Name) throws -> Data {
         try png(of: NSHostingView(rootView: view), appearance: appearance)

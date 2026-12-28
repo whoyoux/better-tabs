@@ -42,7 +42,7 @@ two are printed by `scripts/test-switching.sh`. Measured after stage 3: 0.00-0.0
 | What | Budget |
 | --- | --- |
 | CPU with the switcher closed, average of one core | at most 0.1% |
-| Memory (`footprint`), thumbnails off | at most 25 MB |
+| Memory (`footprint`), thumbnails off, before Settings were opened | at most 25 MB |
 | Panel on screen after it was asked for | at most 30 ms |
 | Chosen window in front after ⌘ is released | at most 60 ms, same Space |
 

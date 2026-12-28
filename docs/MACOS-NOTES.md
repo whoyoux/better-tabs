@@ -132,8 +132,24 @@ since macOS 14 the system may ignore it when the caller is not active.
 
 ## Thumbnails
 
-`SCScreenshotManager` at 480 pixels wide took 49-134 ms per window, and listing the
-windows took another 95 ms. The panel must never wait for them.
+`WindowCamera` uses `SCScreenshotManager`. A picture 400 pixels wide takes about 45 ms,
+listing the windows 40-80 ms, six windows together 0.3 s. The panel never waits for them.
+
+**The filter matters.** Per picture, on macOS 27.2.1 with one display:
+
+| Way | "Could not find display 0x0" in WindowServer | Time |
+| --- | --- | --- |
+| `SCContentFilter(desktopIndependentWindow:)`, any configuration | one for each picture | 80 ms |
+| `SCContentFilter(display:including:)` with `sourceRect` (**used**) | none | 45-80 ms |
+| `CGSHWCaptureWindowList` (private) | none | 20-50 ms |
+
+The used one also works for windows that are covered, minimized, hidden or on another
+Space. `sourceRect` counts from the corner of the display. With a second display that
+was **not tried**.
+
+`CGPreflightScreenCaptureAccess` asks another process every time and takes about 11 ms,
+so the answer is remembered. AppKit loads ScreenCaptureKit into every app by itself, so
+linking it costs nothing.
 
 Others report serious problems with captures on macOS 27:
 
@@ -145,8 +161,8 @@ Others report serious problems with captures on macOS 27:
   and the user is logged out, on the 27.4 beta. Captures followed focus changes. The
   cause looks like a fault in macOS and is not confirmed.
 
-Four captures on the owner's Mac logged no such error. That is a small sample, on
-one display.
+The first error above is the one from #6216. Whether avoiding it also avoids the lag is
+not known, so pictures are taken only while the panel is open, and one at a time.
 
 To check:
 

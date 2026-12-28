@@ -4,6 +4,8 @@ import BetterTabsCore
 /// What one tile shows.
 struct Tile {
     var icon: CGImage?
+    /// A picture of the window. Only with thumbnails turned on, and it can come later.
+    var thumbnail: CGImage?
     var title: String
     var appName: String
     var state: State = .normal
@@ -67,10 +69,17 @@ final class SwitcherView: NSView {
             view.isHidden = index >= tiles.count
             guard index < tiles.count else { continue }
             view.frame = layout.tiles[index]
-            view.show(tiles[index], iconSide: layout.iconSide)
+            view.show(tiles[index], in: layout)
         }
         footer.frame = layout.footer
         select(selected)
+    }
+
+    func setThumbnail(_ image: CGImage, at index: Int) {
+        guard tiles.indices.contains(index) else { return }
+        let isFirst = tiles[index].thumbnail == nil
+        tiles[index].thumbnail = image
+        tileViews[index].show(tiles[index], in: layout, fades: isFirst)
     }
 
     func select(_ index: Int) {
@@ -119,6 +128,7 @@ final class SwitcherView: NSView {
 }
 
 private final class TileView: NSView {
+    private let thumbnail = CALayer()
     private let icon = CALayer()
     private let badge = NSImageView()
     private let title = NSTextField(wrappingLabelWithString: "")
@@ -126,11 +136,16 @@ private final class TileView: NSView {
     init() {
         super.init(frame: .zero)
         wantsLayer = true
-        icon.contentsGravity = .resizeAspect
-        icon.minificationFilter = .trilinear
-        // Changes are immediate. Core Animation would otherwise fade from one icon to the next.
-        icon.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "opacity": NSNull()]
-        layer?.addSublayer(icon)
+        for picture in [thumbnail, icon] {
+            picture.contentsGravity = .resizeAspect
+            picture.minificationFilter = .trilinear
+            // Changes are immediate. Core Animation would otherwise fade from one icon to the next.
+            picture.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull(), "opacity": NSNull(), "hidden": NSNull()]
+            layer?.addSublayer(picture)
+        }
+        thumbnail.cornerRadius = 6
+        thumbnail.cornerCurve = .continuous
+        thumbnail.masksToBounds = true
         title.font = .systemFont(ofSize: 11)
         title.alignment = .center
         title.maximumNumberOfLines = 2
@@ -146,12 +161,38 @@ private final class TileView: NSView {
 
     override var isFlipped: Bool { true }
 
-    func show(_ tile: Tile, iconSide: CGFloat) {
-        icon.frame = CGRect(x: ((bounds.width - iconSide) / 2).rounded(), y: 12, width: iconSide, height: iconSide)
+    func show(_ tile: Tile, in layout: PanelLayout, fades: Bool = false) {
+        let area = CGRect(origin: CGPoint(x: ((bounds.width - layout.picture.width) / 2).rounded(), y: 12), size: layout.picture)
+        let opacity: Float = tile.state == .normal ? 1 : 0.55
+        thumbnail.isHidden = tile.thumbnail == nil
+        thumbnail.contents = tile.thumbnail
+        thumbnail.opacity = opacity
         icon.contents = tile.icon
-        icon.opacity = tile.state == .normal ? 1 : 0.55
+        if let image = tile.thumbnail {
+            let scale = min(area.width / CGFloat(image.width), area.height / CGFloat(image.height))
+            let size = CGSize(width: (CGFloat(image.width) * scale).rounded(), height: (CGFloat(image.height) * scale).rounded())
+            thumbnail.frame = CGRect(
+                x: (area.midX - size.width / 2).rounded(), y: (area.midY - size.height / 2).rounded(), width: size.width, height: size.height
+            )
+            // In the corner of the picture, a little outside, so it covers less of the window.
+            let side = min(40, (area.height * 0.4).rounded())
+            icon.frame = CGRect(x: thumbnail.frame.maxX - side * 0.75, y: thumbnail.frame.maxY - side * 0.8, width: side, height: side)
+            icon.opacity = 1
+        } else {
+            let side = min(72, area.width, area.height)
+            icon.frame = CGRect(x: (area.midX - side / 2).rounded(), y: (area.midY - side / 2).rounded(), width: side, height: side)
+            icon.opacity = opacity
+        }
+        if fades, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            for picture in [thumbnail, icon] {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 0
+                fade.duration = 0.12
+                picture.add(fade, forKey: "fade")
+            }
+        }
         title.stringValue = tile.title
-        title.frame = CGRect(x: 4, y: icon.frame.maxY + 8, width: bounds.width - 8, height: PanelLayout.titleHeight)
+        title.frame = CGRect(x: 4, y: area.maxY + 8, width: bounds.width - 8, height: PanelLayout.titleHeight)
         badge.isHidden = tile.state == .normal
         if let symbol = tile.state.symbol { badge.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tile.state.word) }
         badge.frame = CGRect(x: icon.frame.maxX - 18, y: icon.frame.maxY - 18, width: 20, height: 20)

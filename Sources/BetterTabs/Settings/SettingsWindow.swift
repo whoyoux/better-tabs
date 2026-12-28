@@ -7,16 +7,19 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private let preferences: Preferences
     private let loginItem: LoginItem
     private let permission: AccessibilityPermission
+    private let capturePermission: CapturePermission
     private var window: NSWindow?
 
-    init(preferences: Preferences, loginItem: LoginItem, permission: AccessibilityPermission) {
+    init(preferences: Preferences, loginItem: LoginItem, permission: AccessibilityPermission, capturePermission: CapturePermission) {
         self.preferences = preferences
         self.loginItem = loginItem
         self.permission = permission
+        self.capturePermission = capturePermission
     }
 
     func show() {
         loginItem.refresh()
+        capturePermission.refresh()
         let window = window ?? makeWindow()
         self.window = window
         // The app has no Dock icon, so without this the window could open behind the others.
@@ -31,7 +34,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     private func makeWindow() -> NSWindow {
-        let hosting = NSHostingController(rootView: SettingsView(preferences: preferences, loginItem: loginItem, permission: permission))
+        let hosting = NSHostingController(rootView: SettingsView(
+            preferences: preferences, loginItem: loginItem, permission: permission, capturePermission: capturePermission
+        ))
         hosting.sizingOptions = .preferredContentSize
         let window = NSWindow(contentViewController: hosting)
         window.title = "Better Tabs Settings"

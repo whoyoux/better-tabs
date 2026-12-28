@@ -18,6 +18,7 @@ import Testing
         let preferences = Preferences(defaults: defaults)
         #expect(preferences.shortcut.holdKey == .command)
         #expect(preferences.tileSize == .medium)
+        #expect(!preferences.showsThumbnails)
         #expect(preferences.filter == WindowFilter(minimized: true, otherSpaces: true, hiddenApps: true))
     }
 
@@ -25,11 +26,13 @@ import Testing
         let preferences = Preferences(defaults: defaults)
         preferences.shortcut = .option
         preferences.tileSize = .large
+        preferences.showsThumbnails = true
         preferences.filter.otherSpaces = false
 
         let next = Preferences(defaults: defaults)
         #expect(next.shortcut.holdKey == .option)
         #expect(next.tileSize == .large)
+        #expect(next.showsThumbnails)
         #expect(next.filter == WindowFilter(minimized: true, otherSpaces: false, hiddenApps: true))
     }
 
