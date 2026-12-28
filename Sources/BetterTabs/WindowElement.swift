@@ -32,7 +32,22 @@ nonisolated struct WindowElement: @unchecked Sendable, Equatable {
     var windowID: CGWindowID? { PrivateAPI.windowID(of: element) }
     var title: String { self[kAXTitleAttribute] ?? "" }
     var isMinimized: Bool { self[kAXMinimizedAttribute] ?? false }
-    var isFullScreen: Bool { self["AXFullScreen"] ?? false }
+
+    /// False only when the app says that the element is gone, not when the app does not answer.
+    var exists: Bool {
+        var value: CFTypeRef?
+        return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value) != .invalidUIElement
+    }
+
+    /// What the list needs to know about a window, in one question instead of three.
+    var windowAttributes: (subrole: String, title: String, isMinimized: Bool)? {
+        let names = [kAXSubroleAttribute, kAXTitleAttribute, kAXMinimizedAttribute] as CFArray
+        var values: CFArray?
+        // Attributes that the window does not have come back as an error value in their place.
+        guard AXUIElementCopyMultipleAttributeValues(element, names, [], &values) == .success,
+              let values = values as? [AnyObject], values.count == 3 else { return nil }
+        return (values[0] as? String ?? "", values[1] as? String ?? "", values[2] as? Bool ?? false)
+    }
 
     @discardableResult func set(_ attribute: String, to value: Bool) -> Bool {
         AXUIElementSetAttributeValue(element, attribute as CFString, value as CFBoolean) == .success
