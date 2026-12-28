@@ -62,6 +62,13 @@ were caught. The rest opened the system switcher:
 | `.cgSessionEventTap` + `.cgSessionEventTap` | 1 | 29 | 36 | 38 |
 | `.cghidEventTap` + `.cgSessionEventTap` (**used**) | 40 | 40 | 40 | 40 |
 
+**The two taps can see things in the wrong order.** When ⌘ is released 0-2 ms after Tab,
+the first tap can see the release before the second one sees Tab. The switcher then
+stayed open, or Tab went to the system: 8 of 125 presses. So the first tap only starts the
+listening, and the release counts when the second tap sees it. If it never does, the
+listening ends 100 ms later. That check must be for the last release only, and must not
+ask `CGEventSource.flagsState`, which can be a moment old. After that, 900 of 900 worked.
+
 - Turning a tap off sends it `tapDisabledByUserInput`, but late: ⌘ may be down again by
   then. Do not react to it.
 - `tapDisabledByTimeout` means that macOS turned the tap off for being slow. It has not

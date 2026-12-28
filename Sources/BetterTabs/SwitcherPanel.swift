@@ -26,17 +26,19 @@ final class SwitcherPanel: NSPanel {
     /// The first opening takes about 30 ms, the next ones 2 ms. So the first one happens unseen.
     func prepare() {
         alphaValue = 0
-        show(Array(repeating: Tile(title: " ", appName: ""), count: 12), selected: 0)
+        show(Array(repeating: Tile(title: " ", appName: ""), count: 12), selected: 0, tileSize: .medium)
         CATransaction.flush()
         orderOut(nil)
         alphaValue = 1
     }
 
     /// Opens on the display with the active window, or changes what an open panel shows.
-    func show(_ tiles: [Tile], selected: Int) {
+    func show(_ tiles: [Tile], selected: Int, tileSize: PanelLayout.TileSize) {
         guard let screen = isVisible ? screen : NSScreen.main ?? NSScreen.screens.first else { return }
         let area = screen.visibleFrame
-        let layout = PanelLayout(count: tiles.count, in: CGSize(width: area.width * 0.9, height: area.height * 0.85))
+        let layout = PanelLayout(
+            count: tiles.count, in: CGSize(width: area.width * 0.9, height: area.height * 0.85), tileSize: tileSize
+        )
         let origin = CGPoint(x: (area.midX - layout.size.width / 2).rounded(), y: (area.midY - layout.size.height / 2).rounded())
         setFrame(CGRect(origin: origin, size: layout.size), display: false)
         content.show(tiles, layout: layout, selected: selected)

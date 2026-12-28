@@ -6,12 +6,14 @@ import Synchronization
 
 /// Catches ⌘Tab before the system does.
 ///
-/// Two event taps do this. One sees only modifier keys. The other one sees key presses, and is on only while ⌘ is held,
-/// so normal typing never passes through the app. When the app quits or crashes, macOS removes both, and the system
-/// switcher works again.
+/// Two event taps do this. One sees only modifier keys. The other one sees all keys, and is on only while ⌘ is held, so
+/// normal typing never passes through the app. When the app quits or crashes, macOS removes both, and the system switcher
+/// works again.
 ///
 /// The first tap sits one step earlier in the system than the second. A Tab that comes at the same moment as ⌘ then waits
 /// until the second tap is on. With both at the same step, about one in ten got past, and the system switcher opened.
+///
+/// Releasing ⌘ counts only when the second tap sees it. The first one can see it before a Tab that was pressed earlier.
 ///
 /// Both run on a thread of their own, because every key press waits for them.
 nonisolated final class HotKey: @unchecked Sendable {
@@ -31,16 +33,21 @@ nonisolated final class HotKey: @unchecked Sendable {
 
     private static let log = Logger(subsystem: "dev.whxx.bettertabs", category: "shortcut")
 
-    init(holdKey: ShortcutState.Modifiers = .command, onCommand: @escaping @MainActor (ShortcutState.Command) -> Void) {
-        state = Mutex(State(shortcut: ShortcutState(holdKey: holdKey)))
+    init(onCommand: @escaping @MainActor (ShortcutState.Command) -> Void) {
+        state = Mutex(State(shortcut: ShortcutState()))
         self.onCommand = onCommand
     }
 
     /// - Returns: false when macOS refuses, because the permission is missing.
     @MainActor func start() -> Bool {
         guard runLoop == nil else { return true }
-        guard let modifiers = makeTap(at: .cghidEventTap, for: [.flagsChanged]),
-              let keys = makeTap(at: .cgSessionEventTap, for: [.keyDown, .keyUp]) else { return false }
+        guard let modifiers = makeTap(at: .cghidEventTap, for: [.flagsChanged], callback: { _, type, event, context in
+            Unmanaged<HotKey>.fromOpaque(context!).takeUnretainedValue().early(type, event)
+            return Unmanaged.passUnretained(event)
+        }), let keys = makeTap(at: .cgSessionEventTap, for: [.keyDown, .keyUp, .flagsChanged], callback: { _, type, event, context in
+            let hide = Unmanaged<HotKey>.fromOpaque(context!).takeUnretainedValue().shouldHide(type, event)
+            return hide ? nil : Unmanaged.passUnretained(event)
+        }) else { return false }
         CGEvent.tapEnable(tap: keys, enable: false)
         let taps = Taps(modifiers: modifiers, keys: keys)
         state.withLock { $0.taps = taps }
@@ -78,30 +85,66 @@ nonisolated final class HotKey: @unchecked Sendable {
         self.runLoop = nil
     }
 
+    /// The key that has to be held. Works at once, also while the app is listening.
+    var holdKey: ShortcutState.Modifiers {
+        get { state.withLock { $0.shortcut.holdKey } }
+        set { state.withLock { if $0.shortcut.holdKey != newValue { $0.shortcut = ShortcutState(holdKey: newValue) } } }
+    }
+
     /// The switcher closed without the keyboard, for example with a click.
     func close() { state.withLock { $0.shortcut.close() } }
 
     /// Looks whether the modifier key is still held, in case macOS did not tell. An open switcher would stay forever.
-    func checkModifiers() { modifiersChanged(to: ShortcutState.Modifiers(CGEventSource.flagsState(.combinedSessionState))) }
+    @MainActor func checkModifiers() { onKeyboardThread { $0.readModifiers() } }
+
+    /// Changes to the taps happen only there, so they cannot get in the way of a key press.
+    @MainActor private func onKeyboardThread(_ work: @escaping @Sendable (HotKey) -> Void) {
+        guard let runLoop else { return }
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { @Sendable [self] in work(self) }
+        CFRunLoopWakeUp(runLoop)
+    }
 
     // MARK: - On the keyboard thread
 
-    private func makeTap(at step: CGEventTapLocation, for types: [CGEventType]) -> CFMachPort? {
+    private func makeTap(at step: CGEventTapLocation, for types: [CGEventType], callback: @escaping CGEventTapCallBack) -> CFMachPort? {
         CGEvent.tapCreate(
             tap: step, place: .headInsertEventTap, options: .defaultTap,
             eventsOfInterest: types.reduce(0) { $0 | 1 << $1.rawValue },
-            callback: { _, type, event, context in
-                let hotKey = Unmanaged<HotKey>.fromOpaque(context!).takeUnretainedValue()
-                return hotKey.shouldHide(type, event) ? nil : Unmanaged.passUnretained(event)
-            },
-            userInfo: Unmanaged.passUnretained(self).toOpaque()
+            callback: callback, userInfo: Unmanaged.passUnretained(self).toOpaque()
         )
     }
 
+    /// The first tap, for modifier keys only.
+    private func early(_ type: CGEventType, _ event: CGEvent) {
+        switch type {
+        case .flagsChanged:
+            let modifiers = ShortcutState.Modifiers(event.flags)
+            let (before, after) = state.withLock { state in
+                let before = state.shortcut
+                state.shortcut.modifiersWillChange(to: modifiers)
+                return (before, state.shortcut)
+            }
+            listenToKeys(after.isListening)
+            if after.releases != before.releases {
+                // The second tap normally sees the release right after this. If it does not, typing must not go through it.
+                // Does not ask macOS for the state of the keys, which can be a moment old when ⌘ is pressed again.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                    self?.onKeyboardThread { $0.apply { $0.finishRelease(after.releases) } }
+                }
+            }
+        case .tapDisabledByTimeout:
+            recover()
+        default:
+            break
+        }
+    }
+
+    /// The second tap, for all keys while the modifier key is held.
     private func shouldHide(_ type: CGEventType, _ event: CGEvent) -> Bool {
         switch type {
         case .flagsChanged:
-            modifiersChanged(to: ShortcutState.Modifiers(event.flags))
+            let modifiers = ShortcutState.Modifiers(event.flags)
+            apply { $0.modifiersChanged(to: modifiers) }
             return false
         case .keyDown:
             let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
@@ -123,12 +166,23 @@ nonisolated final class HotKey: @unchecked Sendable {
         }
     }
 
-    private func modifiersChanged(to modifiers: ShortcutState.Modifiers) {
-        let (command, taps, isListening) = state.withLock { state in
-            (state.shortcut.modifiersChanged(to: modifiers), state.taps, state.shortcut.isListening)
-        }
-        if let taps, CGEvent.tapIsEnabled(tap: taps.keys) != isListening { CGEvent.tapEnable(tap: taps.keys, enable: isListening) }
+    private func apply(_ change: (inout ShortcutState) -> ShortcutState.Command?) {
+        let (command, isListening) = state.withLock { state in (change(&state.shortcut), state.shortcut.isListening) }
+        listenToKeys(isListening)
         send(command)
+    }
+
+    private func listenToKeys(_ on: Bool) {
+        guard let taps = state.withLock({ $0.taps }), CGEvent.tapIsEnabled(tap: taps.keys) != on else { return }
+        CGEvent.tapEnable(tap: taps.keys, enable: on)
+    }
+
+    private func readModifiers() {
+        let modifiers = ShortcutState.Modifiers(CGEventSource.flagsState(.combinedSessionState))
+        apply {
+            $0.modifiersWillChange(to: modifiers)
+            return $0.modifiersChanged(to: modifiers)
+        }
     }
 
     /// macOS turned a tap off, because the Mac was too busy to answer in time.
@@ -137,7 +191,7 @@ nonisolated final class HotKey: @unchecked Sendable {
         guard let taps = state.withLock({ $0.taps }) else { return }
         CGEvent.tapEnable(tap: taps.modifiers, enable: true)
         // ⌘ may have been pressed or released without us.
-        checkModifiers()
+        readModifiers()
     }
 
     private func send(_ command: ShortcutState.Command?) {

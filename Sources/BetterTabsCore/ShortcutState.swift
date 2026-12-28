@@ -39,19 +39,39 @@ public struct ShortcutState: Sendable {
     public let holdKey: Modifiers
     /// Whether to listen to other keys at all. Only while the modifier key is held.
     public private(set) var isListening = false
+    /// What the early listener saw last.
+    private var isHeld = false
+    /// How many times the early listener saw the modifier key go up.
+    public private(set) var releases = 0
     public private(set) var isOpen = false
     /// Keys whose press was hidden from other apps, so their release has to be hidden too.
     private var hiddenKeys: Set<UInt16> = []
 
     public init(holdKey: Modifiers = .command) { self.holdKey = holdKey }
 
+    /// The early listener sees modifier keys before other keys can arrive. Only starts the listening: a Tab that was
+    /// pressed before the release may still be on its way.
+    public mutating func modifiersWillChange(to modifiers: Modifiers) {
+        if isHeld, !modifiers.contains(holdKey) { releases += 1 }
+        isHeld = modifiers.contains(holdKey)
+        if isHeld { isListening = true }
+    }
+
+    /// The same change, seen in the right order with the other keys.
     public mutating func modifiersChanged(to modifiers: Modifiers) -> Command? {
-        isListening = modifiers.contains(holdKey)
-        guard !isListening else { return nil }
+        guard !modifiers.contains(holdKey) else { return nil }
+        // The key can be down again already.
+        isListening = isHeld
         hiddenKeys = []
         guard isOpen else { return nil }
         isOpen = false
         return .choose
+    }
+
+    /// Makes up for a release that only the early listener saw. Does nothing when there was another one since: a key that
+    /// was pressed before that one may still be on its way.
+    public mutating func finishRelease(_ number: Int) -> Command? {
+        number == releases && isListening && !isHeld ? modifiersChanged(to: []) : nil
     }
 
     /// - Parameter isRepeat: whether macOS made this one up, because the key is held down.
