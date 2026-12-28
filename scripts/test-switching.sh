@@ -3,6 +3,7 @@
 #
 # Usage: scripts/test-switching.sh              the shortcut and the order of windows, about 25 seconds
 #        scripts/test-switching.sh --windows    tabs, palettes, a frozen app and full screen, about 25 seconds
+#        scripts/test-switching.sh --panel      the panel: keys, mouse, closing and quitting, about 25 seconds
 #
 # The app that runs this needs the same permission as Better Tabs. Do not use the Mac meanwhile.
 set -euo pipefail

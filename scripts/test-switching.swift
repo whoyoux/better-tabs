@@ -102,6 +102,33 @@ func waitForPause() {
     pausedAt = now()
 }
 
+// MARK: - The panel
+
+/// Where the panel is, or nil when it is not on screen.
+var panel: CGRect? {
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    let window = windows.first {
+        $0[kCGWindowOwnerName as String] as? String == "Better Tabs" && $0[kCGWindowLayer as String] as? Int == Int(NSWindow.Level.popUpMenu.rawValue)
+    }
+    return (window?[kCGWindowBounds as String]).flatMap { CGRect(dictionaryRepresentation: $0 as! CFDictionary) }
+}
+
+/// Presses ⌘Tab and keeps holding ⌘ until the panel is there.
+func openPanel() {
+    waitForPause()
+    press(command, .maskCommand, down: true)
+    usleep(1000)
+    press(tab, .maskCommand)
+    usleep(300_000)
+}
+
+/// Returns when ⌘ was released.
+func letGo() -> Double {
+    let time = now()
+    press(command, [], down: false)
+    return time
+}
+
 // MARK: - Checks
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -153,7 +180,40 @@ func use(_ windows: (TestApp, String)...) {
     for (app, label) in windows { app.bringToFront(label) }
 }
 
-if CommandLine.arguments.contains("--windows") {
+if CommandLine.arguments.contains("--panel") {
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    let quick = commandTab()
+    var flashed = false
+    while now() - quick < 250 { flashed = flashed || panel != nil }
+    check(!flashed, "a quick ⌘Tab shows no panel")
+    use((banana, "one"))
+
+    var opened = now()
+    openPanel()
+    check(panel != nil, "holding ⌘ shows the panel")
+    check(banana.wait("nokey", after: opened, timeout: 0.1) == nil && banana.wait("inactive", after: opened, timeout: 0.1) == nil,
+          "the active app keeps the keyboard")
+    expect(apple, "green", after: letGo(), "releasing ⌘ switches")
+    check(panel == nil, "and the panel is gone")
+
+    opened = now()
+    openPanel()
+    press(escape, .maskCommand)
+    usleep(100_000)
+    check(panel == nil, "Escape closes the panel")
+    _ = letGo()
+    check(apple.wait("nokey", after: opened, timeout: 0.3) == nil, "and nothing is switched")
+
+    apple.send("fullscreen green")
+    apple.wait("fullscreen green", timeout: 4)
+    usleep(700_000)
+    openPanel()
+    check(panel != nil, "the panel opens over a full screen window")
+    press(escape, .maskCommand)
+    _ = letGo()
+    apple.send("fullscreen green")
+    apple.wait("windowed green", timeout: 4)
+} else if CommandLine.arguments.contains("--windows") {
     use((banana, "one"), (apple, "green"))
     apple.send("tab second green")
     usleep(900_000)

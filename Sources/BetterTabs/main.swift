@@ -7,6 +7,9 @@ if let folder = UserDefaults.standard.string(forKey: "snapshot") {
     try Snapshots.write(to: folder)
     exit(0)
 }
+if UserDefaults.standard.integer(forKey: "panel") > 0 {
+    Snapshots.showPanel(count: UserDefaults.standard.integer(forKey: "panel"))
+}
 #endif
 
 let delegate = AppDelegate()

@@ -148,12 +148,15 @@ on if that task is waiting.
   *Done when* the PNG files look right. Look at them after every task below.
   Checked: rows are balanced, and icons (72 pt) get smaller only when the rows do
   not fit, which takes more than 40 windows on a 1680x1050 display.
-- [ ] **3.2 The panel.** A non-activating `NSPanel` above everything, also over
+- [x] **3.2 The panel.** A non-activating `NSPanel` above everything, also over
   full-screen apps. Liquid Glass on macOS 26 and later, `NSVisualEffectView`
   before. Icons are cached. Small marks for minimized windows and hidden apps.
   Respects Reduce Transparency, Increase Contrast and Reduce Motion.
   *Done when* it opens within the budget and never takes focus from the active
   app.
+  Checked: 2 ms (30 ms the first time, so that happens unseen at the start). There
+  are no animations, so Reduce Motion changes nothing. The look before macOS 26 and
+  with Reduce Transparency was not seen.
 - [ ] **3.3 Keyboard.** Tab, Shift+Tab, arrows, Escape, releasing ⌘, holding Tab to
   repeat, and the 120 ms delay. The state machine is in `BetterTabsCore`.
   *Done when* unit tests cover every path, including ⌘ released before the panel

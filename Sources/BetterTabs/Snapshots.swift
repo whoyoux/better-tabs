@@ -22,6 +22,25 @@ enum Snapshots {
         }
     }
 
+    /// Shows the real panel with sample tiles for a few seconds, because glass cannot be drawn into a file:
+    /// `swift run BetterTabs -panel 7`. Prints the number of its window, for `screencapture -l`.
+    static func showPanel(count: Int) {
+        let panel = SwitcherPanel()
+        panel.prepare()
+        let tiles = (0..<count).map { sampleTiles[$0 % sampleTiles.count] }
+        for _ in 1...3 {
+            panel.orderOut(nil)
+            let start = ContinuousClock.now
+            panel.show(tiles, selected: min(1, count - 1))
+            CATransaction.flush()
+            print("opened in", start.duration(to: .now))
+        }
+        print("window", panel.windowNumber)
+        fflush(stdout)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 5))
+        exit(0)
+    }
+
     private static let sampleTiles: [Tile] = {
         func icon(_ path: String) -> CGImage? { AppIcon.draw(NSWorkspace.shared.icon(forFile: path)) }
         let apps = "/System/Applications/"
