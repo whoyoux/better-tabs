@@ -55,7 +55,7 @@ on if that task is waiting.
 - [x] **1.1 Repository.** After the owner accepts this plan: commit it, create the
   public GitHub repo `whoyoux/better-tabs` with a short description, and push.
   *Done when* the plan is visible on GitHub.
-- [ ] **1.2 Package.** `Package.swift` as in Better Stats, with targets
+- [x] **1.2 Package.** `Package.swift` as in Better Stats, with targets
   `BetterTabs`, `BetterTabsCore` and `BetterTabsCoreTests`. MIT `LICENSE`,
   `.gitignore`.
   *Done when* `swift build` and `swift test` pass.
