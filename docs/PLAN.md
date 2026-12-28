@@ -223,10 +223,12 @@ on if that task is waiting.
 Everything here already works in `whoyoux/better-stats`. Copy it and change the
 names.
 
-- [ ] **5.1 Scripts and workflow.** `setup-signing.sh` with its test, `release.sh`,
+- [x] **5.1 Scripts and workflow.** `setup-signing.sh` with its test, `release.sh`,
   `release.yml` and `RELEASING.md`.
   *Done when* the test passes and `release.sh --skip-notarization` makes a DMG that
   opens and runs.
+  Checked: the test passes, the signature in the DMG is valid, the app started from it
+  and still had its permission. The DMG has 272 KB.
 - [ ] **5.2 Owner: create the certificate and the API key.** The same steps as for
   Better Stats. Its private key was deleted from the Mac on purpose and GitHub never
   shows secrets, so it cannot be reused. The API key can be, if the owner kept the

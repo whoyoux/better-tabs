@@ -28,5 +28,7 @@ jobs:
           swift --version
       - name: Test
         run: swift test
+      - name: Test the signing setup
+        run: scripts/test-setup-signing.sh
       - name: Build the app
         run: SIGN_IDENTITY=- ./build.sh
