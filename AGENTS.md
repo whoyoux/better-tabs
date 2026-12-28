@@ -112,6 +112,9 @@ The owner is usually working on it at the same time.
   keyboard. Another agent working on the same Mac can disturb them. Do not run
   `scripts/measure.sh` meanwhile either, because it restarts the app.
 - `open` does not replace a running copy with a new build. Quit it first.
+- The owner uses the copy in `/Applications`. The scripts start the one in `build/` and
+  bring the owner's back at the end. Do the same after your own tests, or launch at login
+  cannot be turned on: macOS allows it only for installed apps.
 - To see what the app sees, without titles:
   `log stream --level debug --predicate 'subsystem == "dev.whxx.bettertabs"'`.
 - Look at the interface with snapshot mode instead of screenshots:
