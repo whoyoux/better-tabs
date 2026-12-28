@@ -15,16 +15,17 @@ Free, open source, native Swift, no dependencies.
 
 ## Install
 
-**There is no release yet.** Until then, [build it yourself](#build-it-yourself).
-
 1. Download the `.dmg` from the
    [latest release](https://github.com/whoyoux/better-tabs/releases).
 2. Open it and drag Better Tabs to Applications.
 3. Open Better Tabs and allow it to switch windows. The app shows the way.
 4. Press ⌘Tab.
 
-You need a Mac with Apple Silicon and macOS 15 or later. Quit Better Tabs from the
-menu bar, and the switcher of macOS is back.
+You need a Mac with Apple Silicon and macOS 15 or later. Releases are signed and
+notarized by Apple.
+
+Quit Better Tabs from the menu bar, and the switcher of macOS is back. There is no
+automatic update. Settings have a link to new versions.
 
 ## What it does
 

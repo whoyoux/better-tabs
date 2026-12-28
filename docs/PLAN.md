@@ -216,7 +216,7 @@ on if that task is waiting.
   *Done when* the app starts by itself after logging out and in. Ask the owner to
   confirm this one.
   The code and its tests come from Better Stats. *Still open:* trying it with a copy in
-  `/Applications`, which can wait for the first signed build (5.3).
+  `/Applications`, now that 0.1.0 is out.
 
 ## Stage 5: Signed release from GitHub
 
@@ -229,16 +229,17 @@ names.
   opens and runs.
   Checked: the test passes, the signature in the DMG is valid, the app started from it
   and still had its permission. The DMG has 272 KB.
-- [ ] **5.2 Owner: create the certificate and the API key.** The same steps as for
+- [x] **5.2 Owner: create the certificate and the API key.** The same steps as for
   Better Stats. Its private key was deleted from the Mac on purpose and GitHub never
   shows secrets, so it cannot be reused. The API key can be, if the owner kept the
   `.p8` file.
   *Done when* `gh secret list --env release` shows the five names.
-- [ ] **5.3 First signed build.** After the owner agrees, tag `v0.1.0`.
+- [x] **5.3 First signed build.** After the owner agrees, tag `v0.1.0`.
   *Done when* the DMG downloaded from GitHub passes `spctl` and
   `stapler validate`, and replacing the local build with it does **not** ask for
-  the Accessibility permission again. Then remove "There is no release yet" from the
-  README.
+  the Accessibility permission again.
+  Checked: all of it, with the files from GitHub. The copy was started from a temporary
+  folder.
 
 ## Stage 6: Thumbnails
 
