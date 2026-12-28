@@ -102,8 +102,13 @@ The owner is usually working on it at the same time.
 
 - Send test key presses and move focus only after a few seconds without keyboard
   or mouse input, and put focus back. Say so in the chat first.
-- Use the windows of `scripts/test-windows.swift` (task 2.1), never the owner's,
-  to test closing, quitting and minimizing.
+- Use the windows of `scripts/test-windows.swift`, never the owner's, to test
+  closing, quitting and minimizing.
+- `scripts/test-switching.sh`, with and without `--windows`, tests the built app from
+  the outside. Run both after every change to the shortcut, the list or switching.
+- `open` does not replace a running copy with a new build. Quit it first.
+- To see what the app sees, without titles:
+  `log stream --level debug --predicate 'subsystem == "dev.whxx.bettertabs"'`.
 - Look at the interface with snapshot mode instead of screenshots:
   `swift run BetterTabs -snapshot build/snapshots`.
 - Never run `tccutil reset` for `dev.whxx.bettertabs`: the owner would have to grant

@@ -50,27 +50,28 @@ stops if it is wrong. `swift run` does not have the fix.
 
 ## Catching ⌘Tab
 
-An active event tap (`CGEvent.tapCreate`, `.cgSessionEventTap`,
-`.headInsertEventTap`, `.defaultTap`) gets ⌘Tab before the Dock does:
+Active event taps (`CGEvent.tapCreate`, `.headInsertEventTap`, `.defaultTap`) get ⌘Tab
+before the Dock does. `HotKey` uses two: one for modifier keys, which turns on another
+one for all keys while ⌘ is held.
 
-| | Our tap saw Tab | System switcher appeared |
-| --- | --- | --- |
-| Tap off (control) | no | yes |
-| Tap on, 3 tries | yes | no |
+**Where the taps sit matters.** Out of 40 presses with Tab so soon after ⌘, this many
+were caught. The rest opened the system switcher:
 
-Two taps were used. One listens to modifier keys and turns the other on when ⌘
-goes down. Tab was caught even 1 ms after ⌘, with synthetic events.
+| Modifiers + keys | Same moment | 0.2 ms | 1 ms | 5 ms |
+| --- | --- | --- | --- | --- |
+| `.cgSessionEventTap` + `.cgSessionEventTap` | 1 | 29 | 36 | 38 |
+| `.cghidEventTap` + `.cgSessionEventTap` (**used**) | 40 | 40 | 40 | 40 |
 
-- The slowest modifier callback took 8.8 ms, probably the first one. Measure this
-  again in task 2.5.
-- Compared with the private `CGSSetSymbolicHotKeyEnabled`, a tap is safer: when the
-  app dies, the tap dies and the system switcher is back. A disabled system
-  shortcut could stay disabled after a crash.
-- **Not tested:** password fields. While one has focus, macOS hides key presses from
-  taps, so the system switcher will probably appear instead. That is acceptable
-  for 1.0.
-- **Not tested:** removing the Accessibility permission while a tap is on. It is
-  known to be able to block input, so handle it before anyone uses the app.
+- Turning a tap off sends it `tapDisabledByUserInput`, but late: ⌘ may be down again by
+  then. Do not react to it.
+- `tapDisabledByTimeout` means that macOS turned the tap off for being slow. It has not
+  happened in tests.
+- Compared with the private `CGSSetSymbolicHotKeyEnabled`, taps are safer: when the app
+  dies, they die with it. After `kill -9` the system switcher worked at once.
+- With a password field in focus, ⌘Tab still worked with synthetic key presses. macOS
+  treats a real keyboard more strictly there, and that was **not tried**.
+- **Not tried:** removing the permission while the app runs. The app lets go of the
+  keyboard as soon as macOS reports it.
 
 ## Finding windows
 
@@ -93,19 +94,34 @@ No single source is enough:
   ghosts. Use it once per app, in the background, and only when
   `CGWindowListCopyWindowInfo` shows an unknown window on another Space
   (`CGSCopySpacesForWindows`).
-- An Accessibility element that is already known should stay valid when its window
-  moves to another Space.
-- **Not tested:** a real second Space or a full-screen window. There was only one
-  Space.
+- A window that is known but missing from `kAXWindowsAttribute` is explained by its
+  Spaces (`CGSCopySpacesForWindows`), tried with test windows:
+
+  | Situation | Its Accessibility element | Spaces |
+  | --- | --- | --- |
+  | On another Space, or full screen on one | Works | One that is not visible |
+  | A hidden tab of a native tab group | Works | None |
+  | Closed | Does not answer | None |
+
+- Minimized windows are listed from every Space, but their subrole turns from
+  `AXStandardWindow` into `AXDialog`.
+- Palettes are `AXFloatingWindow`.
 
 ## Switching to a window
 
-Present on macOS 27.2.1, but only looked up, **not called**:
-`_SLPSSetFrontProcessWithOptions`, `SLPSPostEventRecordTo`, `GetProcessForPID`.
-The usual order is to bring the process to the front with the window's id, make the
-window key, and then use `kAXRaiseAction`. Public `NSRunningApplication.activate()`
-is the fallback: it works on whole apps, and since macOS 14 the system may ignore it
-when the caller is not active.
+Three private functions do it, tried on macOS 27.2.1 (see `PrivateAPI.focus`):
+
+1. `GetProcessForPID` and `_SLPSSetFrontProcessWithOptions` bring the app to the
+   front with one window.
+2. `SLPSPostEventRecordTo` sends that window a click far outside of it, which gives it
+   the keyboard. Without it, the app keeps typing into the window it used last.
+3. `kAXRaiseAction` puts the window above the app's others.
+
+The method is known from [yabai](https://github.com/koekeishiya/yabai) (MIT). macOS
+follows to other Spaces by itself.
+
+Public `NSRunningApplication.activate()` is the fallback: it works on whole apps, and
+since macOS 14 the system may ignore it when the caller is not active.
 
 ## Thumbnails
 
