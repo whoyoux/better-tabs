@@ -18,7 +18,7 @@ final class WindowTracker {
         guard watchers.isEmpty else { return }
         startTime = .now
         WindowElement.setTimeout(1)
-        list = WindowList(stackingOrder: Self.windowsOnScreen())
+        list = WindowList(stackingOrder: WindowServer.windowsOnScreen().filter { $0.layer == 0 }.map(\.id))
         let workspace = NSWorkspace.shared
         on(NSWorkspace.didLaunchApplicationNotification) { tracker, app in tracker.watch(app) }
         on(NSWorkspace.didTerminateApplicationNotification) { tracker, app in tracker.forget(app.processIdentifier) }
@@ -147,12 +147,6 @@ final class WindowTracker {
                 if let self, let app { handle(self, app) }
             }
         })
-    }
-
-    /// Front to back.
-    private static func windowsOnScreen() -> [CGWindowID] {
-        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return windows.filter { $0[kCGWindowLayer as String] as? Int == 0 }.compactMap { $0[kCGWindowNumber as String] as? CGWindowID }
     }
 
     /// Never contains titles. To see it: `log stream --level debug --predicate 'subsystem == "dev.whxx.bettertabs"'`

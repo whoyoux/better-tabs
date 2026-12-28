@@ -23,9 +23,14 @@ done
 
 [[ -d "build/Better Tabs.app" ]] || { echo "error: run ./build.sh first" >&2; exit 2; }
 
-# Started like a user would, because the permission belongs to the app and not to this shell. It keeps running afterwards.
+# Started like a user would, because the permission belongs to the app and not to this shell.
 pkill -x BetterTabs && sleep 0.5 || true
-open -g "build/Better Tabs.app"
+# With the default settings, whatever the user has chosen.
+DEFAULTS=(-shortcut command -tileSize medium -showsThumbnails NO -showsMinimized YES -showsOtherSpaces YES -showsHiddenApps YES)
+open -g "build/Better Tabs.app" --args $DEFAULTS
+# Afterwards the user gets their own copy and settings back.
+restore() { pkill -x BetterTabs && sleep 0.5; open -g "/Applications/Better Tabs.app" 2>/dev/null || open -g "build/Better Tabs.app" }
+trap restore EXIT
 sleep 1
 PID=$(pgrep -x BetterTabs) || { echo "error: the app did not start" >&2; exit 2; }
 

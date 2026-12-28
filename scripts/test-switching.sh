@@ -16,11 +16,15 @@ done
 wait
 # A copy that is already running would stay, even if it is an older build.
 pkill -x BetterTabs && sleep 0.5 || true
-open -g "build/Better Tabs.app"
+# With the default settings, whatever the user has chosen.
+DEFAULTS=(-shortcut command -tileSize medium -showsThumbnails NO -showsMinimized YES -showsOtherSpaces YES -showsHiddenApps YES)
+open -g "build/Better Tabs.app" --args $DEFAULTS
+# Afterwards the user gets their own copy and settings back.
+restore() { pkill -x BetterTabs && sleep 0.5; open -g "/Applications/Better Tabs.app" 2>/dev/null || open -g "build/Better Tabs.app" }
 sleep 2
 LOG=$(mktemp)
 /usr/bin/log stream --level debug --predicate 'subsystem == "dev.whxx.bettertabs" AND eventMessage BEGINSWITH "panel with"' > "$LOG" &
-trap 'kill %?log 2>/dev/null; rm -f "$LOG"; pkill -f "^$PWD/build/test-windows" || true' EXIT
+trap 'kill %?log 2>/dev/null; rm -f "$LOG"; pkill -f "^$PWD/build/test-windows" || true; restore' EXIT
 STATUS=0
 "build/test-switching" "$PWD/build/test-windows" "$@" || STATUS=$?
 sleep 0.5

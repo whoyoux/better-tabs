@@ -12,13 +12,15 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Launch at login", isOn: Binding { loginItem.state == .on } set: { loginItem.setOn($0) })
-                    .disabled(loginItem.state == .notInstalled || loginItem.state == .notAllowed)
+                Toggle(isOn: Binding { loginItem.state == .on } set: { loginItem.setOn($0) }) {
+                    Text("Launch at login")
+                    // Right under the name, because a switch that cannot be used looks broken without a reason next to it.
+                    if let loginHint { Text(loginHint) }
+                }
+                .disabled(loginItem.state == .notInstalled || loginItem.state == .notAllowed)
                 if loginItem.state == .notAllowed {
                     Button("Open Login Items in System Settings…") { SMAppService.openSystemSettingsLoginItems() }
                 }
-            } footer: {
-                if let loginHint { FooterText(loginHint) }
             }
             Section {
                 Picker("Shortcut", selection: $preferences.shortcut) {
