@@ -237,7 +237,8 @@ names.
 - [ ] **5.3 First signed build.** After the owner agrees, tag `v0.1.0`.
   *Done when* the DMG downloaded from GitHub passes `spctl` and
   `stapler validate`, and replacing the local build with it does **not** ask for
-  the Accessibility permission again.
+  the Accessibility permission again. Then remove "There is no release yet" from the
+  README.
 
 ## Stage 6: Thumbnails
 
@@ -267,14 +268,24 @@ names.
 ## Stage 7: Version 1.0
 
 - [ ] **7.1 App icon.** Show the owner two or three options first.
+  *Still open:* the owner's choice. Until then the app has option 2, two windows, which
+  is the clearest one at 16 pixels. To change it, replace `assets/icon.svg` and run
+  `swift scripts/make-icon.swift`.
 - [ ] **7.2 Edge cases.** Two displays, one with its own Spaces, Stage Manager,
   Mission Control open, a notched display if available, screen sharing, fast user
   switching, waking from sleep, VoiceOver labels on tiles.
+  Done and tested by `scripts/test-switching.sh`: Mission Control closes after a choice,
+  and accessibility tools can find, read and press the tiles.
+  *Still open*, because each needs the owner or other hardware: a second display, Stage
+  Manager (it changes the desktop of whoever works on this Mac), a notch, screen
+  sharing, another user account, sleep (comes with 7.3), and listening to what VoiceOver
+  says while Tab is pressed.
 - [ ] **7.3 Long run.** Leave the release build running for a day of normal work.
   *Done when* CPU and memory are in budget, memory has not grown, and the shortcut
   never stopped working.
-- [ ] **7.4 README.** Screenshots, install steps, why the permission is needed, and
+- [x] **7.4 README.** Screenshots, install steps, why the permission is needed, and
   a privacy note: no network requests, and keys are seen only while ⌘ is held.
+  `scripts/make-screenshots.sh` repeats the pictures.
 - [ ] **7.5 Release 1.0.0** after the owner tries the build and agrees.
 
 ## Not in 1.0

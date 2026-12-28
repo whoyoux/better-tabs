@@ -59,6 +59,33 @@ enum Snapshots {
         exit(0)
     }
 
+    /// Shows the real panel over a plain picture, for `scripts/make-screenshots.sh`. Everything on it is made up, and it
+    /// covers whatever is behind it. Prints the area to record.
+    static func showForScreenshot(appearance: String) {
+        NSApp.appearance = NSAppearance(named: appearance == "dark" ? .darkAqua : .aqua)
+        let panel = SwitcherPanel()
+        panel.prepare()
+        panel.show(sampleTiles, selected: 1, tileSize: .medium, thumbnails: false)
+        let area = panel.frame.insetBy(dx: -56, dy: -56)
+        let backdrop = NSWindow(contentRect: area, styleMask: .borderless, backing: .buffered, defer: false)
+        backdrop.level = NSWindow.Level(NSWindow.Level.popUpMenu.rawValue - 1)
+        let picture = NSImage(size: area.size, flipped: false) { bounds in
+            let colors: [NSColor] = appearance == "dark"
+                ? [NSColor(red: 0.07, green: 0.05, blue: 0.17, alpha: 1), NSColor(red: 0.30, green: 0.20, blue: 0.62, alpha: 1)]
+                : [NSColor(red: 0.80, green: 0.76, blue: 1.00, alpha: 1), NSColor(red: 0.97, green: 0.90, blue: 0.96, alpha: 1)]
+            NSGradient(colors: colors)?.draw(in: bounds, angle: 35)
+            return true
+        }
+        backdrop.contentView = NSImageView(image: picture)
+        backdrop.orderFrontRegardless()
+        let top = (NSScreen.screens.first?.frame.maxY ?? 0) - area.maxY
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
+        print("\(Int(area.minX)),\(Int(top)),\(Int(area.width)),\(Int(area.height))")
+        fflush(stdout)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.5))
+        exit(0)
+    }
+
     private static let sampleTiles: [Tile] = {
         func icon(_ path: String) -> CGImage? { AppIcon.draw(NSWorkspace.shared.icon(forFile: path)) }
         let apps = "/System/Applications/"

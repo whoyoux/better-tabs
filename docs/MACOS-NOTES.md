@@ -79,6 +79,9 @@ ask `CGEventSource.flagsState`, which can be a moment old. After that, 900 of 90
   treats a real keyboard more strictly there, and that was **not tried**.
 - **Not tried:** removing the permission while the app runs. The app lets go of the
   keyboard as soon as macOS reports it.
+- `CGEventSource.flagsState` and `keyState` follow the last event, whatever posted it. A
+  mouse event without ⌘ makes a synthetic ⌘ look released, and the switcher, which
+  checks this twice a second, then closes. So a test fails when someone touches the mouse.
 
 ## Finding windows
 
@@ -126,6 +129,15 @@ Three private functions do it, tried on macOS 27.2.1 (see `PrivateAPI.focus`):
 
 The method is known from [yabai](https://github.com/koekeishiya/yabai) (MIT). macOS
 follows to other Spaces by itself.
+
+**Mission Control stays open** when a window comes to the front, whichever way it was
+brought there, and keeps the keyboard. Tried: the functions above, `AXFrontmost`,
+`activate()`. While it is open, the process `WindowManager` has a window as large as the
+display at layer 19, also in App Exposé. The Dock's Accessibility notifications about it
+(`AXExposeShowAllWindows` and others) can be registered but never come. The private
+`CoreDockSendNotification("com.apple.expose.awake")` closes it, or opens it when it is
+closed, so `MissionControl` looks first. It does nothing with Stage Manager on, because
+nobody has looked at the windows of `WindowManager` there.
 
 Public `NSRunningApplication.activate()` is the fallback: it works on whole apps, and
 since macOS 14 the system may ignore it when the caller is not active.

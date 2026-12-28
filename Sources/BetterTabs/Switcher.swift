@@ -23,6 +23,9 @@ final class Switcher {
     /// Decided when the panel opens, and nil while it is closed.
     private var showsThumbnails: Bool?
 
+    /// The window VoiceOver was told about, so changes in other windows do not repeat it.
+    private var announced: CGWindowID?
+
     /// A quick ⌘Tab is over before this, and then the panel would only flash.
     private static let panelDelay = DispatchTimeInterval.milliseconds(120)
     private static let log = Logger(subsystem: "dev.whxx.bettertabs", category: "switcher")
@@ -126,6 +129,7 @@ final class Switcher {
         CATransaction.flush()
         Self.log.debug("panel with \(selection.windows.count, privacy: .public) tiles in \(start.duration(to: .now) / .milliseconds(1), privacy: .public) ms")
         if isOpening, withThumbnails { takePictures(for: selection) }
+        announce()
     }
 
     /// The selected window first, then the ones after it.
@@ -142,7 +146,18 @@ final class Switcher {
     }
 
     private func selectionChanged() {
-        if let selection, panel.isVisible { panel.content.select(selection.index) }
+        guard let selection, panel.isVisible else { return }
+        panel.content.select(selection.index)
+        announce()
+    }
+
+    /// VoiceOver follows the keyboard, which the panel never gets. So it has to be told what is selected.
+    private func announce() {
+        guard let window = selection?.selected, window.id != announced, NSWorkspace.shared.isVoiceOverEnabled else { return }
+        announced = window.id
+        NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
+            .announcement: tile(for: window).spoken, .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
     }
 
     private func hover(_ index: Int) {
@@ -162,6 +177,7 @@ final class Switcher {
         Self.log.debug("switch to \(selection.selected.id, privacy: .public), place \(selection.index + 1, privacy: .public) of \(selection.windows.count, privacy: .public)")
         close()
         tracker.activate(selection.selected)
+        DispatchQueue.global(qos: .userInitiated).async { MissionControl.closeIfOpen() }
     }
 
     private func close() {
@@ -171,6 +187,7 @@ final class Switcher {
         clickMonitor = nil
         camera.stop()
         showsThumbnails = nil
+        announced = nil
         panel.orderOut(nil)
     }
 
