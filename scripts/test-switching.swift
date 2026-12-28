@@ -126,10 +126,30 @@ var panel: CGRect? {
     return (window?[kCGWindowBounds as String]).flatMap { CGRect(dictionaryRepresentation: $0 as! CFDictionary) }
 }
 
+/// The window can get the keyboard up to 20 ms before the panel is off the screen.
+func isPanelGone() -> Bool {
+    let end = now() + 100
+    while now() < end { if panel == nil { return true } }
+    return false
+}
+
 /// The middle of a tile in the first row, for the default size.
 func tile(_ index: Int) -> CGPoint {
     let panel = panel ?? .zero
     return CGPoint(x: panel.minX + 16 + CGFloat(index) * 136 + 66, y: panel.minY + 70)
+}
+
+/// What VoiceOver and similar tools find at a place.
+func element(at place: CGPoint) -> (element: AXUIElement, label: String, isSelected: Bool)? {
+    var found: AXUIElement?
+    AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(place.x), Float(place.y), &found)
+    guard let found else { return nil }
+    func value(_ name: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(found, name as CFString, &value)
+        return value
+    }
+    return (found, value(kAXDescriptionAttribute) as? String ?? "", value(kAXSelectedAttribute) as? Bool ?? false)
 }
 
 /// With ⌘ held, like in real use.
@@ -254,7 +274,7 @@ if CommandLine.arguments.contains("--panel") {
     apple.send("close blue")
     apple.wait("closed blue")
     usleep(200_000)
-    check(panel != nil && panel!.width <= width, "the panel stays when the selected window closes by itself")
+    check((panel?.width).map { $0 <= width } == true, "the panel stays when the selected window closes by itself")
     expect(apple, "green", after: letGo(), "and the next window is selected")
 
     use((apple, "red"), (apple, "green"), (banana, "one"))
@@ -276,9 +296,18 @@ if CommandLine.arguments.contains("--panel") {
     let clicked = now()
     mouse(.leftMouseDown, at: tile(2))
     mouse(.leftMouseUp, at: tile(2))
-    check(apple.wait("key red", after: clicked, timeout: 1) != nil && panel == nil, "a click switches at once")
+    check(apple.wait("key red", after: clicked, timeout: 1) != nil && isPanelGone(), "a click switches at once")
     let released = letGo()
     check(apple.wait("nokey", after: released, timeout: 0.3) == nil, "and releasing ⌘ afterwards does nothing")
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    let spoken = [1, 2].map { element(at: tile($0)) }
+    check(spoken[0]?.label.hasPrefix("green") == true && spoken[1]?.label.hasPrefix("red") == true, "VoiceOver can read the tiles")
+    check(spoken[0]?.isSelected == true && spoken[1]?.isSelected == false, "and which one is selected")
+    let pressed = now()
+    if let red = spoken[1] { AXUIElementPerformAction(red.element, kAXPressAction as CFString) }
+    check(apple.wait("key red", after: pressed, timeout: 1) != nil && isPanelGone(), "and press one")
+    _ = letGo()
     use((banana, "one"))
     openPanel()
     let outside = banana.corner("one")
@@ -311,7 +340,7 @@ if CommandLine.arguments.contains("--panel") {
     press(letterW, .maskCommand)
     check(apple.wait("closed green", timeout: 1) != nil, "W closes the selected window")
     usleep(200_000)
-    check(panel != nil && panel!.width <= before, "and the panel stays")
+    check((panel?.width).map { $0 <= before } == true, "and the panel stays")
     expect(apple, "red", after: letGo(), "with the next window selected")
     if failures > 0 { finish("quitting was not tested") }
 
@@ -351,6 +380,20 @@ if CommandLine.arguments.contains("--panel") {
     apple.send("panel palette")
     usleep(900_000)
     expect(banana, "one", after: commandTab(), "a palette is not a window")
+
+    use((apple, "green"), (banana, "one"))
+    NSWorkspace.shared.open(URL(filePath: "/System/Applications/Mission Control.app"))
+    usleep(1_500_000)
+    openPanel()
+    check(panel != nil, "the panel opens over Mission Control")
+    check(apple.wait("key green", after: letGo()) != nil, "and switches")
+    usleep(800_000)
+    let typed = now()
+    press(letterA)
+    let isClosed = apple.wait("typed green a", after: typed, timeout: 1) != nil
+    check(isClosed, "Mission Control closes")
+    if !isClosed { press(escape) }
+    usleep(700_000)
 
     banana.send("new two")
     use((banana, "one"), (banana, "two"))

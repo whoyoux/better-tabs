@@ -10,6 +10,11 @@ struct Tile {
     var appName: String
     var state: State = .normal
 
+    /// What the title does not say. A window without a title is shown with the app's name already.
+    var details: String { [title == appName ? nil : appName, state.word].compactMap(\.self).joined(separator: ", ") }
+    /// For VoiceOver.
+    var spoken: String { details.isEmpty ? title : title + ", " + details }
+
     enum State {
         case normal, minimized, hidden
 
@@ -61,7 +66,8 @@ final class SwitcherView: NSView {
         self.tiles = tiles
         self.layout = layout
         while tileViews.count < tiles.count {
-            let view = TileView()
+            let view = TileView(), index = tileViews.count
+            view.onPress = { [weak self] in self?.onClick?(index) }
             tileViews.append(view)
             addSubview(view)
         }
@@ -85,14 +91,13 @@ final class SwitcherView: NSView {
     func select(_ index: Int) {
         guard tiles.indices.contains(index) else { return }
         highlight.frame = layout.tiles[index]
+        for (place, view) in tileViews.enumerated() { view.isSelected = place == index }
         let tile = tiles[index]
         let text = NSMutableAttributedString(string: tile.title, attributes: [
             .font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: NSColor.labelColor,
         ])
-        // A window without a title is shown with the app's name already.
-        let details = [tile.title == tile.appName ? nil : tile.appName, tile.state.word].compactMap(\.self).joined(separator: ", ")
-        if !details.isEmpty {
-            text.append(NSAttributedString(string: "   " + details, attributes: [
+        if !tile.details.isEmpty {
+            text.append(NSAttributedString(string: "   " + tile.details, attributes: [
                 .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor,
             ]))
         }
@@ -101,6 +106,17 @@ final class SwitcherView: NSView {
         style.lineBreakMode = .byTruncatingMiddle
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         footer.attributedStringValue = text
+    }
+
+    // MARK: - Accessibility
+
+    /// The mouse goes to this view and not to the tiles, so by itself macOS would not find them either.
+    nonisolated override func accessibilityHitTest(_ point: NSPoint) -> Any? {
+        let tile: NSView? = MainActor.assumeIsolated {
+            guard let window else { return nil }
+            return layout.tile(at: convert(window.convertPoint(fromScreen: point), from: nil)).map { tileViews[$0] }
+        }
+        return tile ?? super.accessibilityHitTest(point)
     }
 
     // MARK: - Mouse
@@ -128,6 +144,9 @@ final class SwitcherView: NSView {
 }
 
 private final class TileView: NSView {
+    var onPress: (() -> Void)?
+    var isSelected = false
+    private var spoken = ""
     private let thumbnail = CALayer()
     private let icon = CALayer()
     private let badge = NSImageView()
@@ -191,11 +210,25 @@ private final class TileView: NSView {
                 picture.add(fade, forKey: "fade")
             }
         }
+        spoken = tile.spoken
         title.stringValue = tile.title
         title.frame = CGRect(x: 4, y: area.maxY + 8, width: bounds.width - 8, height: PanelLayout.titleHeight)
         badge.isHidden = tile.state == .normal
         if let symbol = tile.state.symbol { badge.image = NSImage(systemSymbolName: symbol, accessibilityDescription: tile.state.word) }
         badge.frame = CGRect(x: icon.frame.maxX - 18, y: icon.frame.maxY - 18, width: 20, height: 20)
+    }
+
+    // MARK: - Accessibility
+
+    // Answers only when asked, so it costs nothing without VoiceOver. A tile is one button, not a picture and a text.
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    override func accessibilityLabel() -> String? { spoken }
+    override func isAccessibilitySelected() -> Bool { isSelected }
+    override func accessibilityChildren() -> [Any]? { [] }
+    override func accessibilityPerformPress() -> Bool {
+        onPress?()
+        return true
     }
 }
 

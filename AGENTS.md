@@ -108,7 +108,8 @@ The owner is usually working on it at the same time.
 - `scripts/test-switching.sh`, without arguments, with `--windows` and with `--panel`,
   tests the built app from the outside. Run all three after every change to the
   shortcut, the list, the panel or switching. One after another: they share the
-  keyboard. Another agent working on the same Mac can disturb them.
+  keyboard. Another agent working on the same Mac can disturb them. Do not run
+  `scripts/measure.sh` meanwhile either, because it restarts the app.
 - `open` does not replace a running copy with a new build. Quit it first.
 - To see what the app sees, without titles:
   `log stream --level debug --predicate 'subsystem == "dev.whxx.bettertabs"'`.

@@ -18,6 +18,7 @@ final class SwitcherPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         contentView = background()
+        setAccessibilityLabel("Window switcher")
     }
 
     override var canBecomeKey: Bool { false }

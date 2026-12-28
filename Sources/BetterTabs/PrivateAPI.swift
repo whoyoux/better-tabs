@@ -78,6 +78,13 @@ nonisolated enum PrivateAPI {
         return true
     }
 
+    /// Opens Mission Control, or closes it when it is open.
+    static func toggleMissionControl() {
+        typealias Function = @convention(c) (CFString, Int32) -> Void
+        let function: Function? = sendDockNotification.as()
+        function?("com.apple.expose.awake" as CFString, 0)
+    }
+
     // MARK: - Lookup
 
     /// The address of a function, or nothing when this macOS does not have it.
@@ -101,6 +108,7 @@ nonisolated enum PrivateAPI {
     private static let getProcessForPID = Symbol("GetProcessForPID")
     private static let setFrontProcess = Symbol("_SLPSSetFrontProcessWithOptions")
     private static let postEventRecord = Symbol("SLPSPostEventRecordTo")
+    private static let sendDockNotification = Symbol("CoreDockSendNotification")
 
     private static let connection: UInt32? = {
         typealias Function = @convention(c) () -> UInt32
