@@ -81,6 +81,9 @@ nonisolated final class HotKey: @unchecked Sendable {
     /// The switcher closed without the keyboard, for example with a click.
     func close() { state.withLock { $0.shortcut.close() } }
 
+    /// Looks whether the modifier key is still held, in case macOS did not tell. An open switcher would stay forever.
+    func checkModifiers() { modifiersChanged(to: ShortcutState.Modifiers(CGEventSource.flagsState(.combinedSessionState))) }
+
     // MARK: - On the keyboard thread
 
     private func makeTap(at step: CGEventTapLocation, for types: [CGEventType]) -> CFMachPort? {
@@ -102,7 +105,10 @@ nonisolated final class HotKey: @unchecked Sendable {
             return false
         case .keyDown:
             let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            let response = state.withLock { $0.shortcut.keyDown(.init(code: code), code: code, modifiers: .init(event.flags)) }
+            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            let response = state.withLock {
+                $0.shortcut.keyDown(.init(code: code), code: code, modifiers: .init(event.flags), isRepeat: isRepeat)
+            }
             send(response.command)
             return response.hide
         case .keyUp:
@@ -131,7 +137,7 @@ nonisolated final class HotKey: @unchecked Sendable {
         guard let taps = state.withLock({ $0.taps }) else { return }
         CGEvent.tapEnable(tap: taps.modifiers, enable: true)
         // ⌘ may have been pressed or released without us.
-        modifiersChanged(to: ShortcutState.Modifiers(CGEventSource.flagsState(.hidSystemState)))
+        checkModifiers()
     }
 
     private func send(_ command: ShortcutState.Command?) {
@@ -155,6 +161,10 @@ private nonisolated extension ShortcutState.Key {
         switch code {
         case 48: self = .tab
         case 53: self = .escape
+        case 123: self = .left
+        case 124: self = .right
+        case 125: self = .down
+        case 126: self = .up
         default: self = .other
         }
     }

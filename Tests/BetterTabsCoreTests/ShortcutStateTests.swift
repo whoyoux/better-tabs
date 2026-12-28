@@ -12,8 +12,11 @@ import Testing
         var isOpen: Bool { state.isOpen }
         func modifiersChanged(to modifiers: ShortcutState.Modifiers) -> ShortcutState.Command? { state.modifiersChanged(to: modifiers) }
         func keyUp(code: UInt16) -> Bool { state.keyUp(code: code) }
-        func keyDown(_ key: ShortcutState.Key, code: UInt16, modifiers: ShortcutState.Modifiers) -> ShortcutState.Response {
-            state.keyDown(key, code: code, modifiers: modifiers)
+        func close() { state.close() }
+        func keyDown(
+            _ key: ShortcutState.Key, code: UInt16, modifiers: ShortcutState.Modifiers, isRepeat: Bool = false
+        ) -> ShortcutState.Response {
+            state.keyDown(key, code: code, modifiers: modifiers, isRepeat: isRepeat)
         }
     }
 
@@ -43,9 +46,39 @@ import Testing
         let state = Keyboard()
         _ = state.modifiersChanged(to: .command)
         _ = state.keyDown(.tab, code: tab, modifiers: .command)
-        #expect(state.keyDown(.tab, code: tab, modifiers: .command) == hidden(.move(1)))
+        #expect(state.keyDown(.tab, code: tab, modifiers: .command) == hidden(.move(1, wraps: true)))
         #expect(state.modifiersChanged(to: [.command, .shift]) == nil)
-        #expect(state.keyDown(.tab, code: tab, modifiers: [.command, .shift]) == hidden(.move(-1)))
+        #expect(state.keyDown(.tab, code: tab, modifiers: [.command, .shift]) == hidden(.move(-1, wraps: true)))
+    }
+
+    @Test func arrowsMoveOnlyWhileOpen() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        #expect(state.keyDown(.left, code: 123, modifiers: .command) == .ignore)
+        _ = state.keyDown(.tab, code: tab, modifiers: .command)
+        #expect(state.keyDown(.left, code: 123, modifiers: .command) == hidden(.move(-1, wraps: true)))
+        #expect(state.keyDown(.right, code: 124, modifiers: .command) == hidden(.move(1, wraps: true)))
+        #expect(state.keyDown(.up, code: 126, modifiers: .command) == hidden(.moveRow(-1)))
+        #expect(state.keyDown(.down, code: 125, modifiers: .command) == hidden(.moveRow(1)))
+    }
+
+    @Test func heldTabStopsAtTheEnd() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        _ = state.keyDown(.tab, code: tab, modifiers: .command)
+        #expect(state.keyDown(.tab, code: tab, modifiers: .command, isRepeat: true) == hidden(.move(1, wraps: false)))
+    }
+
+    /// Otherwise the switcher would open again right after a click or Escape.
+    @Test func heldTabDoesNothingAfterClosing() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        _ = state.keyDown(.tab, code: tab, modifiers: .command)
+        state.close()
+        #expect(state.keyDown(.tab, code: tab, modifiers: .command, isRepeat: true) == hidden(nil))
+        #expect(!state.isOpen)
+        #expect(state.keyUp(code: tab))
+        #expect(state.modifiersChanged(to: []) == nil)
     }
 
     @Test func otherShortcutsPassThrough() {

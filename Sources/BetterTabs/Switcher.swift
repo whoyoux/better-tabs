@@ -11,6 +11,8 @@ final class Switcher {
     private var selection: Selection?
     /// Counts openings, so a delayed panel does not appear for one that is over.
     private var opening = 0
+    /// Runs only while the switcher is open.
+    private var modifierCheck: Timer?
 
     /// A quick ⌘Tab is over before this, and then the panel would only flash.
     private static let panelDelay = DispatchTimeInterval.milliseconds(120)
@@ -19,6 +21,7 @@ final class Switcher {
     /// - Returns: false when macOS does not allow it.
     func start() -> Bool {
         guard hotKey.start() else { return false }
+        tracker.onChange = { [weak self] in self?.windowsChanged() }
         tracker.start()
         panel.prepare()
         return true
@@ -35,8 +38,12 @@ final class Switcher {
         switch command {
         case .open(let backwards):
             open(backwards: backwards)
-        case .move(let steps):
-            selection?.move(by: steps)
+        case .move(let steps, let wraps):
+            selection?.move(by: steps, wraps: wraps)
+            selectionChanged()
+        case .moveRow(let rows):
+            guard let selection, panel.isVisible else { return }
+            self.selection?.select(panel.content.layout.tile(from: selection.index, rows: rows))
             selectionChanged()
         case .choose:
             choose()
@@ -51,6 +58,22 @@ final class Switcher {
         let number = opening
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.panelDelay) { [weak self] in
             guard let self, opening == number, selection != nil else { return }
+            showPanel()
+        }
+        modifierCheck?.invalidate()
+        modifierCheck = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.hotKey.checkModifiers() }
+        }
+    }
+
+    /// Windows can close, and change their titles, while the switcher is open.
+    private func windowsChanged() {
+        guard let selection else { return }
+        self.selection = selection.updated(from: tracker.list.windows)
+        if self.selection == nil {
+            close()
+            hotKey.close()
+        } else if panel.isVisible {
             showPanel()
         }
     }
@@ -76,6 +99,7 @@ final class Switcher {
 
     private func close() {
         selection = nil
+        modifierCheck?.invalidate()
         panel.orderOut(nil)
     }
 

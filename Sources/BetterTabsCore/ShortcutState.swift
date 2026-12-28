@@ -12,12 +12,14 @@ public struct ShortcutState: Sendable {
     }
 
     public enum Key: Equatable, Sendable {
-        case tab, escape, other
+        case tab, escape, left, right, up, down, other
     }
 
     public enum Command: Equatable, Sendable {
         case open(backwards: Bool)
-        case move(Int)
+        /// `wraps` is false while a key is held down, so that it stops at the end instead of spinning around.
+        case move(Int, wraps: Bool)
+        case moveRow(Int)
         /// The user let go of the modifier key: switch to the selected window.
         case choose
         case cancel
@@ -50,8 +52,11 @@ public struct ShortcutState: Sendable {
         return .choose
     }
 
-    public mutating func keyDown(_ key: Key, code: UInt16, modifiers: Modifiers) -> Response {
+    /// - Parameter isRepeat: whether macOS made this one up, because the key is held down.
+    public mutating func keyDown(_ key: Key, code: UInt16, modifiers: Modifiers, isRepeat: Bool = false) -> Response {
         guard modifiers.contains(holdKey) else { return .ignore }
+        // The switcher has just closed, and the key is still down. It must not open again or reach the app behind it.
+        if !isOpen, isRepeat, hiddenKeys.contains(code) { return Response(hide: true, command: nil) }
         let command: Command?
         let backwards = modifiers.contains(.shift)
         switch (isOpen, key) {
@@ -61,7 +66,15 @@ public struct ShortcutState: Sendable {
         case (false, _):
             return .ignore
         case (true, .tab):
-            command = .move(backwards ? -1 : 1)
+            command = .move(backwards ? -1 : 1, wraps: !isRepeat)
+        case (true, .left):
+            command = .move(-1, wraps: !isRepeat)
+        case (true, .right):
+            command = .move(1, wraps: !isRepeat)
+        case (true, .up):
+            command = .moveRow(-1)
+        case (true, .down):
+            command = .moveRow(1)
         case (true, .escape):
             isOpen = false
             command = .cancel

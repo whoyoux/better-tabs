@@ -68,7 +68,7 @@ final class TestApp: @unchecked Sendable {
 
 // MARK: - Keyboard
 
-let tab: CGKeyCode = 48, escape: CGKeyCode = 53, command: CGKeyCode = 55, letterA: CGKeyCode = 0, letterJ: CGKeyCode = 38
+let tab: CGKeyCode = 48, escape: CGKeyCode = 53, command: CGKeyCode = 55, left: CGKeyCode = 123, right: CGKeyCode = 124, letterA: CGKeyCode = 0, letterJ: CGKeyCode = 38
 let source = CGEventSource(stateID: .hidSystemState)
 
 func press(_ key: CGKeyCode, _ flags: CGEventFlags = [], down: Bool? = nil) {
@@ -203,6 +203,28 @@ if CommandLine.arguments.contains("--panel") {
     check(panel == nil, "Escape closes the panel")
     _ = letGo()
     check(apple.wait("nokey", after: opened, timeout: 0.3) == nil, "and nothing is switched")
+
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    press(right, .maskCommand)
+    usleep(30_000)
+    expect(apple, "red", after: letGo(), "right arrow")
+    openPanel()
+    for key in [right, left, left] { press(key, .maskCommand); usleep(30_000) }
+    usleep(1_300_000) // Longer than the check whether ⌘ is still held.
+    check(panel != nil, "the panel stays as long as ⌘ is held")
+    let same = letGo()
+    check(apple.wait("nokey", after: same, timeout: 0.3) == nil, "left arrow, back to the window in use")
+
+    apple.send("new blue")
+    use((apple, "green"), (apple, "blue"), (banana, "one"))
+    openPanel()
+    let width = panel?.width ?? 0
+    apple.send("close blue")
+    apple.wait("closed blue")
+    usleep(200_000)
+    check(panel != nil && panel!.width <= width, "the panel stays when the selected window closes by itself")
+    expect(apple, "green", after: letGo(), "and the next window is selected")
 
     apple.send("fullscreen green")
     apple.wait("fullscreen green", timeout: 4)

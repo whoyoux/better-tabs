@@ -35,7 +35,7 @@ on if that task is waiting.
 
 - **Tap ⌘Tab:** goes straight to the previous window. No panel flashes.
 - **Hold ⌘:** the panel appears after about 120 ms. Tab goes on, Shift+Tab goes
-  back, arrows move, and both ends wrap around. Releasing ⌘ switches. Escape
+  back, arrows move, and both ends wrap around, except while a key is held down. Releasing ⌘ switches. Escape
   cancels.
 - **Order:** most recently used window first, like Windows. The second tile is
   selected at the start.
@@ -157,10 +157,13 @@ on if that task is waiting.
   Checked: 2 ms (30 ms the first time, so that happens unseen at the start). There
   are no animations, so Reduce Motion changes nothing. The look before macOS 26 and
   with Reduce Transparency was not seen.
-- [ ] **3.3 Keyboard.** Tab, Shift+Tab, arrows, Escape, releasing ⌘, holding Tab to
+- [x] **3.3 Keyboard.** Tab, Shift+Tab, arrows, Escape, releasing ⌘, holding Tab to
   repeat, and the 120 ms delay. The state machine is in `BetterTabsCore`.
   *Done when* unit tests cover every path, including ⌘ released before the panel
   is drawn and the selected window closing by itself.
+  Checked, also from the outside with `scripts/test-switching.sh --panel`. While a
+  key is held down the selection stops at the end instead of going around. In case
+  macOS does not report that ⌘ was released, an open switcher looks twice a second.
 - [ ] **3.4 Mouse.** Hover and click as described above, and a click outside
   cancels.
   *Done when* it works by hand and an unmoved pointer changes nothing.
