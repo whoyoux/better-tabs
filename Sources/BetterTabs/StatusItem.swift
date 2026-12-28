@@ -5,10 +5,12 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let permission: AccessibilityPermission
     private let askForPermission: () -> Void
+    private let openSettings: () -> Void
 
-    init(permission: AccessibilityPermission, askForPermission: @escaping () -> Void) {
+    init(permission: AccessibilityPermission, askForPermission: @escaping () -> Void, openSettings: @escaping () -> Void) {
         self.permission = permission
         self.askForPermission = askForPermission
+        self.openSettings = openSettings
         super.init()
         // Lets macOS remember where the user dragged the item. Never change this name.
         item.autosaveName = "main"
@@ -29,13 +31,14 @@ final class StatusItem: NSObject, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         if !permission.isGranted {
-            let missing = NSMenuItem(title: "Permission Needed…", action: #selector(openPermission), keyEquivalent: "")
-            missing.target = self
-            menu.addItem(missing)
+            menu.addItem(withTitle: "Permission Needed…", action: #selector(permissionChosen), keyEquivalent: "").target = self
             menu.addItem(.separator())
         }
+        menu.addItem(withTitle: "Settings…", action: #selector(settingsChosen), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Better Tabs", action: #selector(NSApplication.terminate), keyEquivalent: "q")
     }
 
-    @objc private func openPermission() { askForPermission() }
+    @objc private func permissionChosen() { askForPermission() }
+    @objc private func settingsChosen() { openSettings() }
 }

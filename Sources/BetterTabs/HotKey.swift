@@ -31,8 +31,8 @@ nonisolated final class HotKey: @unchecked Sendable {
 
     private static let log = Logger(subsystem: "dev.whxx.bettertabs", category: "shortcut")
 
-    init(holdKey: ShortcutState.Modifiers = .command, onCommand: @escaping @MainActor (ShortcutState.Command) -> Void) {
-        state = Mutex(State(shortcut: ShortcutState(holdKey: holdKey)))
+    init(onCommand: @escaping @MainActor (ShortcutState.Command) -> Void) {
+        state = Mutex(State(shortcut: ShortcutState()))
         self.onCommand = onCommand
     }
 
@@ -76,6 +76,12 @@ nonisolated final class HotKey: @unchecked Sendable {
         }
         CFRunLoopStop(runLoop)
         self.runLoop = nil
+    }
+
+    /// The key that has to be held. Works at once, also while the app is listening.
+    var holdKey: ShortcutState.Modifiers {
+        get { state.withLock { $0.shortcut.holdKey } }
+        set { state.withLock { if $0.shortcut.holdKey != newValue { $0.shortcut = ShortcutState(holdKey: newValue) } } }
     }
 
     /// The switcher closed without the keyboard, for example with a click.

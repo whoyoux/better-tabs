@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import BetterTabsCore
+import ServiceManagement
 import SwiftUI
 
 /// Draws the interface into PNG files, to look at it without recording the screen:
@@ -12,6 +13,15 @@ enum Snapshots {
         for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             try png(of: PermissionView(openSettings: {}), appearance: appearance)
                 .write(to: folder.appending(path: "permission-\(name).png"))
+            for (state, isGranted, isInstalled) in [("usual", true, true), ("development", false, false)] {
+                let loginItem = LoginItem(service: SampleLoginService(), isInstalled: isInstalled)
+                loginItem.refresh()
+                let view = SettingsView(
+                    preferences: Preferences(defaults: UserDefaults(suiteName: "snapshots")!), loginItem: loginItem,
+                    permission: AccessibilityPermission(sample: isGranted)
+                )
+                try png(of: view, appearance: appearance).write(to: folder.appending(path: "settings-\(state)-\(name).png"))
+            }
             for count in [1, 2, 7, 15, 40] {
                 let view = SwitcherView()
                 let layout = PanelLayout(count: count, in: CGSize(width: 1512, height: 800))
@@ -31,7 +41,7 @@ enum Snapshots {
         for _ in 1...3 {
             panel.orderOut(nil)
             let start = ContinuousClock.now
-            panel.show(tiles, selected: min(1, count - 1))
+            panel.show(tiles, selected: min(1, count - 1), tileSize: .medium)
             CATransaction.flush()
             print("opened in", start.duration(to: .now))
         }
@@ -89,5 +99,12 @@ enum Snapshots {
         guard let data = bitmap.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
         return data
     }
+}
+
+/// Stands in for macOS, so nothing is added to the login items of this Mac.
+private struct SampleLoginService: LoginService {
+    let status = SMAppService.Status.enabled
+    func register() {}
+    func unregister() {}
 }
 #endif

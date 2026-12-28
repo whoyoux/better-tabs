@@ -1,13 +1,16 @@
 import AppKit
 import ApplicationServices
+import Observation
 
 /// The one permission the app cannot work without. Reports when it is given or taken away.
-final class AccessibilityPermission: NSObject {
-    private(set) var isGranted = AXIsProcessTrusted()
-    var onChange: () -> Void = {}
-    private var hasAsked = false
+@Observable final class AccessibilityPermission: NSObject {
+    private(set) var isGranted: Bool
+    @ObservationIgnored var onChange: () -> Void = {}
+    @ObservationIgnored private var hasAsked = false
 
-    override init() {
+    /// - Parameter sample: a made-up state for the snapshots.
+    init(sample: Bool? = nil) {
+        isGranted = sample ?? AXIsProcessTrusted()
         super.init()
         // Not documented, but sent on every change in System Settings, for any app.
         DistributedNotificationCenter.default().addObserver(

@@ -1,15 +1,30 @@
 import AppKit
+import BetterTabsCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let preferences = Preferences()
+    private let loginItem = LoginItem()
     private let permission = AccessibilityPermission()
-    private let switcher = Switcher()
+    private lazy var switcher = Switcher(preferences: preferences)
     private lazy var permissionWindow = PermissionWindow(permission: permission)
-    private lazy var statusItem = StatusItem(permission: permission) { [permissionWindow] in permissionWindow.show() }
+    private lazy var settingsWindow = SettingsWindow(preferences: preferences, loginItem: loginItem, permission: permission)
+    private lazy var statusItem = StatusItem(
+        permission: permission,
+        askForPermission: { [weak self] in self?.permissionWindow.show() },
+        openSettings: { [weak self] in self?.settingsWindow.show() }
+    )
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         quitOtherCopies()
         permission.onChange = { [weak self] in self?.permissionChanged() }
         permissionChanged()
+        loginItem.setUpOnce()
+    }
+
+    /// Opening the app again, for example from Finder. Helps when the menu bar is too full to show the icon.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if permission.isGranted { settingsWindow.show() } else { permissionWindow.show() }
+        return false
     }
 
     func applicationWillTerminate(_ notification: Notification) { switcher.stop() }

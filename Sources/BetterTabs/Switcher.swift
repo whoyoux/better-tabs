@@ -4,6 +4,7 @@ import OSLog
 
 /// Joins the shortcut, the list of windows, the panel and the switch itself.
 final class Switcher {
+    private let preferences: Preferences
     private let tracker = WindowTracker()
     private let panel = SwitcherPanel()
     private lazy var hotKey = HotKey { [weak self] in self?.handle($0) }
@@ -18,6 +19,11 @@ final class Switcher {
     /// A quick ⌘Tab is over before this, and then the panel would only flash.
     private static let panelDelay = DispatchTimeInterval.milliseconds(120)
     private static let log = Logger(subsystem: "dev.whxx.bettertabs", category: "switcher")
+
+    init(preferences: Preferences) {
+        self.preferences = preferences
+        followShortcut()
+    }
 
     /// - Returns: false when macOS does not allow it.
     func start() -> Bool {
@@ -34,6 +40,14 @@ final class Switcher {
         close()
         hotKey.stop()
         tracker.stop()
+    }
+
+    /// The other preferences are read when the switcher opens.
+    private func followShortcut() {
+        hotKey.holdKey = withObservationTracking { preferences.shortcut.holdKey } onChange: { [weak self] in
+            // Called before the change.
+            DispatchQueue.main.async { self?.followShortcut() }
+        }
     }
 
     private func handle(_ command: ShortcutState.Command) {
@@ -61,7 +75,7 @@ final class Switcher {
     }
 
     private func open(backwards: Bool) {
-        selection = Selection(tracker.list.choices(), focused: tracker.list.focused, backwards: backwards)
+        selection = Selection(tracker.list.choices(preferences.filter), focused: tracker.list.focused, backwards: backwards)
         guard selection != nil else { return }
         opening += 1
         let number = opening
@@ -96,7 +110,7 @@ final class Switcher {
             }
         }
         let start = ContinuousClock.now
-        panel.show(selection.windows.map(tile), selected: selection.index)
+        panel.show(selection.windows.map(tile), selected: selection.index, tileSize: preferences.tileSize)
         CATransaction.flush()
         Self.log.debug("panel with \(selection.windows.count, privacy: .public) tiles in \(start.duration(to: .now) / .milliseconds(1), privacy: .public) ms")
     }
