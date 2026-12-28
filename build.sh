@@ -15,6 +15,7 @@ cd "${0:A:h}"
 NAME="Better Tabs"
 EXECUTABLE=BetterTabs
 BUNDLE_ID=dev.whxx.bettertabs
+MINIMUM_MACOS=15.0 # also in Package.swift
 APP="build/$NAME.app"
 INSTALL_DIR="${INSTALL_DIR:-/Applications}"
 
@@ -34,8 +35,14 @@ fi
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 
 echo "==> Building $NAME $VERSION ($BUILD_NUMBER)"
-swift build -c release --arch arm64 --product "$EXECUTABLE"
+# Xcode 27.3 records the oldest supported macOS as the SDK version, and macOS then draws the app in the old style.
+SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
+swift build -c release --arch arm64 --product "$EXECUTABLE" \
+    -Xlinker -platform_version -Xlinker macos -Xlinker "$MINIMUM_MACOS" -Xlinker "$SDK_VERSION"
 BIN_DIR=$(swift build -c release --arch arm64 --show-bin-path)
+RECORDED=$(vtool -show-build "$BIN_DIR/$EXECUTABLE" | awk '$1 == "minos" || $1 == "sdk" { print $2 }' | xargs)
+[[ "$RECORDED" == "$MINIMUM_MACOS $SDK_VERSION" ]] \
+    || { echo "error: built for macOS and SDK $RECORDED instead of $MINIMUM_MACOS $SDK_VERSION" >&2; exit 1 }
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -56,7 +63,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string></array>
     <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-    <key>LSMinimumSystemVersion</key><string>15.0</string>
+    <key>LSMinimumSystemVersion</key><string>$MINIMUM_MACOS</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>© $(date +%Y) whoyoux. MIT License.</string>
