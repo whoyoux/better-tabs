@@ -412,21 +412,21 @@ if CommandLine.arguments.contains("--panel") {
     banana.send("new two")
     use((banana, "one"), (banana, "two"))
     var caught = 0, here = "two"
-    let rounds = 100
+    let rounds = 300
     for round in 0..<rounds where round - caught < 3 {
-        if round % 25 == 24 { waitForPause() }
+        if round % 75 == 74 { waitForPause() }
         let other = here == "one" ? "two" : "one"
-        let start = commandTab(pause: 4000)
+        let start = commandTab(pause: useconds_t(round % 3) * 1000)
         if banana.wait("key \(other)", after: start, timeout: 0.5) != nil {
             caught += 1
             here = other
         } else {
             print("  missed one, now in \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"):", banana.events(after: start - 20))
-            waitForPause()
-            banana.bringToFront(here)
+            usleep(600_000) // It may still switch, but late.
+            for label in [other, here] { banana.bringToFront(label) }
         }
     }
-    check(caught == rounds, "⌘Tab right after ⌘, caught \(caught) of \(rounds)")
+    check(caught == rounds, "very quick ⌘Tab, caught \(caught) of \(rounds)")
 
     banana.send("password secret")
     use((banana, "one"), (banana, "secret"))

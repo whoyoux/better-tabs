@@ -127,7 +127,9 @@ on if that task is waiting.
   still work, revoking the permission leaves the keyboard working, and the
   behaviour in a password field is written down.
 
-  *Checked:* 100 of 100, and all 160 in a separate test with even shorter gaps.
+  *Checked:* 100 of 100, and all 160 in a separate test with even shorter gaps. Later
+  a very quick *release* turned out to fail in 8 of 125 presses. Since stage 4 it is 900
+  of 900, and the test script covers it.
   Other shortcuts reach the app. Two things need the owner: taking the permission
   away while the app runs, and a password field with the real keyboard.
 - [x] **2.6 Quick switch.** Join the pieces: tapping ⌘Tab goes to the previous
@@ -177,9 +179,10 @@ on if that task is waiting.
   Checked with `scripts/test-switching.sh --panel`. Closing also works on minimized
   windows and in hidden apps. Finder is never quit, because the desktop would go
   with it.
-  Three of about ten test runs had one failure each, in a different place, while
-  another session was building and starting Better Stats on the same Mac. Later runs
-  were clean, so the cause is not proven. The script now prints what happened.
+  Three of about ten test runs had one failure each. One was a real mistake: a very
+  quick ⌘Tab could get lost (fixed in stage 4, see [MACOS-NOTES.md](MACOS-NOTES.md)).
+  The other two, a panel that closed and a window that lost the keyboard, did not come
+  back in later runs and are not explained. The script now prints what happened.
 - [ ] **3.6 Cost check.** `scripts/measure.sh` from Better Stats, plus times for
   opening the panel and switching.
   *Done when* the results are written below, the budgets in AGENTS.md are updated,

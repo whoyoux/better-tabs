@@ -10,8 +10,14 @@ import Testing
         init(holdKey: ShortcutState.Modifiers = .command) { state = ShortcutState(holdKey: holdKey) }
         var isListening: Bool { state.isListening }
         var isOpen: Bool { state.isOpen }
-        func modifiersChanged(to modifiers: ShortcutState.Modifiers) -> ShortcutState.Command? { state.modifiersChanged(to: modifiers) }
+        func modifiersWillChange(to modifiers: ShortcutState.Modifiers) { state.modifiersWillChange(to: modifiers) }
+        func modifiersChanged(to modifiers: ShortcutState.Modifiers, early: Bool = true) -> ShortcutState.Command? {
+            if early { state.modifiersWillChange(to: modifiers) }
+            return state.modifiersChanged(to: modifiers)
+        }
         func keyUp(code: UInt16) -> Bool { state.keyUp(code: code) }
+        var releases: Int { state.releases }
+        func finishRelease(_ number: Int) -> ShortcutState.Command? { state.finishRelease(number) }
         func close() { state.close() }
         func keyDown(
             _ key: ShortcutState.Key, code: UInt16, modifiers: ShortcutState.Modifiers, isRepeat: Bool = false
@@ -40,6 +46,52 @@ import Testing
         #expect(state.keyUp(code: tab))
         #expect(state.modifiersChanged(to: []) == .choose)
         #expect(!state.isOpen)
+    }
+
+    /// When the Mac is busy, the early listener sees the release before the Tab that was pressed earlier.
+    @Test func tabThatArrivesAfterTheEarlyReleaseStillSwitches() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        state.modifiersWillChange(to: [])
+        #expect(state.isListening)
+        #expect(state.keyDown(.tab, code: tab, modifiers: .command) == hidden(.open(backwards: false)))
+        #expect(state.modifiersChanged(to: [], early: false) == .choose)
+        #expect(!state.isListening)
+    }
+
+    @Test func missedReleaseIsMadeUpFor() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        _ = state.keyDown(.tab, code: tab, modifiers: .command)
+        #expect(state.finishRelease(state.releases) == nil) // still held
+        state.modifiersWillChange(to: [])
+        #expect(state.finishRelease(state.releases) == .choose)
+        #expect(!state.isListening)
+    }
+
+    @Test func lateCheckLeavesTheNextPressAlone() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        _ = state.modifiersChanged(to: [])
+        let first = state.releases
+        _ = state.modifiersChanged(to: .command)
+        #expect(state.finishRelease(first) == nil)
+        #expect(state.isListening)
+        // Tab was pressed before this release, but has not arrived yet.
+        state.modifiersWillChange(to: [])
+        #expect(state.finishRelease(first) == nil)
+        #expect(state.isListening)
+    }
+
+    @Test func pressingAgainBeforeTheReleaseArrivesKeepsListening() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        _ = state.keyDown(.tab, code: tab, modifiers: .command)
+        state.modifiersWillChange(to: [])
+        state.modifiersWillChange(to: .command)
+        #expect(state.modifiersChanged(to: [], early: false) == .choose)
+        #expect(state.isListening)
+        #expect(state.keyDown(.tab, code: tab, modifiers: .command) == hidden(.open(backwards: false)))
     }
 
     @Test func tabMovesWhileOpen() {
