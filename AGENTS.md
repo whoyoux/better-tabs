@@ -35,15 +35,16 @@ English only, no updater, an own certificate and API key for this repo.
 
 ## Being light and fast is the main feature
 
-Provisional budgets, checked with `scripts/measure.sh` (task 3.6) on a release
-build. Replace them with about twice the measured values after stage 3.
+The first two are checked with `scripts/measure.sh` on a release build, the other
+two are printed by `scripts/test-switching.sh`. Measured after stage 3: 0.00-0.05%,
+17-20 MB, usually 5-12 ms (26 ms the first time), usually 5-17 ms.
 
 | What | Budget |
 | --- | --- |
 | CPU with the switcher closed, average of one core | at most 0.1% |
 | Memory (`footprint`), thumbnails off | at most 25 MB |
 | Panel on screen after it was asked for | at most 30 ms |
-| Chosen window in front after ⌘ is released | at most 100 ms, same Space |
+| Chosen window in front after ⌘ is released | at most 60 ms, same Space |
 
 Rules that follow:
 
@@ -104,13 +105,16 @@ The owner is usually working on it at the same time.
   or mouse input, and put focus back. Say so in the chat first.
 - Use the windows of `scripts/test-windows.swift`, never the owner's, to test
   closing, quitting and minimizing.
-- `scripts/test-switching.sh`, with and without `--windows`, tests the built app from
-  the outside. Run both after every change to the shortcut, the list or switching.
+- `scripts/test-switching.sh`, without arguments, with `--windows` and with `--panel`,
+  tests the built app from the outside. Run all three after every change to the
+  shortcut, the list, the panel or switching. One after another: they share the
+  keyboard. Another agent working on the same Mac can disturb them.
 - `open` does not replace a running copy with a new build. Quit it first.
 - To see what the app sees, without titles:
   `log stream --level debug --predicate 'subsystem == "dev.whxx.bettertabs"'`.
 - Look at the interface with snapshot mode instead of screenshots:
-  `swift run BetterTabs -snapshot build/snapshots`.
+  `swift run BetterTabs -snapshot build/snapshots`. Only glass needs the real panel:
+  `swift run BetterTabs -panel 7` shows it with sample tiles for 5 seconds.
 - Never run `tccutil reset` for `dev.whxx.bettertabs`: the owner would have to grant
   the permission again. To test without it, use an ad-hoc signed copy with another
   bundle id and executable name.

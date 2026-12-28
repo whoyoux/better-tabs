@@ -62,11 +62,11 @@ final class Switcher {
 
     private func open(backwards: Bool) {
         selection = Selection(tracker.list.choices(), focused: tracker.list.focused, backwards: backwards)
+        guard selection != nil else { return }
         opening += 1
         let number = opening
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.panelDelay) { [weak self] in
-            guard let self, opening == number, selection != nil else { return }
-            showPanel()
+            if let self, opening == number { showPanel() }
         }
         modifierCheck?.invalidate()
         modifierCheck = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in

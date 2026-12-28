@@ -35,8 +35,8 @@ on if that task is waiting.
 
 - **Tap ⌘Tab:** goes straight to the previous window. No panel flashes.
 - **Hold ⌘:** the panel appears after about 120 ms. Tab goes on, Shift+Tab goes
-  back, arrows move, and both ends wrap around, except while a key is held down. Releasing ⌘ switches. Escape
-  cancels.
+  back, arrows move, and both ends wrap around, except while a key is held down.
+  Releasing ⌘ switches. Escape cancels.
 - **Order:** most recently used window first, like Windows. The second tile is
   selected at the start.
 - **Mouse:** hovering selects and a click switches. The pointer counts only after
@@ -184,6 +184,10 @@ on if that task is waiting.
   opening the panel and switching.
   *Done when* the results are written below, the budgets in AGENTS.md are updated,
   and **the owner has used it for a day** and said what feels wrong.
+  Measured on a MacBook Air M1 with 6 windows open: 0.00% CPU and 17 MB with the
+  switcher closed, 19 MB after opening it 21 times. Drawing the panel usually takes
+  5-12 ms, 26 ms the first time. The chosen window has the keyboard after 16 ms, 31 ms
+  at most. *Still open:* the owner's day of use.
 
 ## Stage 4: Settings
 
