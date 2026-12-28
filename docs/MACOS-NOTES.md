@@ -93,19 +93,34 @@ No single source is enough:
   ghosts. Use it once per app, in the background, and only when
   `CGWindowListCopyWindowInfo` shows an unknown window on another Space
   (`CGSCopySpacesForWindows`).
-- An Accessibility element that is already known should stay valid when its window
-  moves to another Space.
-- **Not tested:** a real second Space or a full-screen window. There was only one
-  Space.
+- A window that is known but missing from `kAXWindowsAttribute` is explained by its
+  Spaces (`CGSCopySpacesForWindows`), tried with test windows:
+
+  | Situation | Its Accessibility element | Spaces |
+  | --- | --- | --- |
+  | On another Space, or full screen on one | Works | One that is not visible |
+  | A hidden tab of a native tab group | Works | None |
+  | Closed | Does not answer | None |
+
+- Minimized windows are listed from every Space, but their subrole turns from
+  `AXStandardWindow` into `AXDialog`.
+- Palettes are `AXFloatingWindow`.
 
 ## Switching to a window
 
-Present on macOS 27.2.1, but only looked up, **not called**:
-`_SLPSSetFrontProcessWithOptions`, `SLPSPostEventRecordTo`, `GetProcessForPID`.
-The usual order is to bring the process to the front with the window's id, make the
-window key, and then use `kAXRaiseAction`. Public `NSRunningApplication.activate()`
-is the fallback: it works on whole apps, and since macOS 14 the system may ignore it
-when the caller is not active.
+Three private functions do it, tried on macOS 27.2.1 (see `PrivateAPI.focus`):
+
+1. `GetProcessForPID` and `_SLPSSetFrontProcessWithOptions` bring the app to the
+   front with one window.
+2. `SLPSPostEventRecordTo` sends that window a click far outside of it, which gives it
+   the keyboard. Without it, the app keeps typing into the window it used last.
+3. `kAXRaiseAction` puts the window above the app's others.
+
+The method is known from [yabai](https://github.com/koekeishiya/yabai) (MIT). macOS
+follows to other Spaces by itself.
+
+Public `NSRunningApplication.activate()` is the fallback: it works on whole apps, and
+since macOS 14 the system may ignore it when the caller is not active.
 
 ## Thumbnails
 

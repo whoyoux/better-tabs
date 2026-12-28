@@ -84,19 +84,23 @@ on if that task is waiting.
 
 ## Stage 2: Switching
 
-- [ ] **2.1 Test windows.** `scripts/test-windows.swift`: a tiny app that opens
+- [x] **2.1 Test windows.** `scripts/test-windows.swift`: a tiny app that opens
   labelled windows on request (normal, minimized, dialog, one that asks before
   closing, one that stops responding for 10 s) so that nothing is tested on the
   owner's windows.
   *Done when* two copies can run at once with several windows each.
-- [ ] **2.2 Switch to one window.** `WindowActivator`: brings exactly one window
+- [x] **2.2 Switch to one window.** `WindowActivator`: brings exactly one window
   to the front and gives it the keyboard, without pulling the app's other windows
   along. Restores minimized windows and hidden apps, and follows windows to other
   Spaces. Private call first, public fallback second.
   *Done when* it works from the background on test windows in each of those
   states, and keys typed right after land in the right window.
-  **This is the riskiest task: it was not tried while planning. If it does not
-  work well, stop and tell the owner before building on it.**
+
+  *Checked* with two test apps: the window had the keyboard 2-33 ms after the call,
+  61 ms when leaving full screen, and typed keys landed in it. That covers windows
+  of the same app, minimized windows, hidden apps, and full screen in both
+  directions. Other windows of the app stayed where they were. An app that does
+  not respond comes to the front once it responds again.
 - [ ] **2.3 Window list.** `WindowTracker` keeps the list from notifications:
   apps starting, quitting, hiding and activating (`NSWorkspace`), and windows
   opening, closing, getting focus, minimizing and changing title (`AXObserver`).
