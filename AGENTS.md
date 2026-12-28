@@ -131,7 +131,9 @@ The owner is usually working on it at the same time.
    Tick the box in the same commit. If something could not be verified, write
    that under the task.
 4. If reality differs from the plan, fix the plan in the same commit.
-5. Ask the owner before merging, pushing a `v*` tag or publishing a release.
+5. Merge a pull request yourself when CI is green and its tasks are checked. The owner
+   does not want to be asked (28 Dec 2026). Do ask before pushing a `v*` tag or
+   publishing a release.
 
 ## Secrets
 
