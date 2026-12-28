@@ -12,7 +12,7 @@ public struct ShortcutState: Sendable {
     }
 
     public enum Key: Equatable, Sendable {
-        case tab, escape, left, right, up, down, other
+        case tab, escape, left, right, up, down, w, q, other
     }
 
     public enum Command: Equatable, Sendable {
@@ -20,6 +20,8 @@ public struct ShortcutState: Sendable {
         /// `wraps` is false while a key is held down, so that it stops at the end instead of spinning around.
         case move(Int, wraps: Bool)
         case moveRow(Int)
+        case closeWindow
+        case quitApp
         /// The user let go of the modifier key: switch to the selected window.
         case choose
         case cancel
@@ -78,6 +80,11 @@ public struct ShortcutState: Sendable {
         case (true, .escape):
             isOpen = false
             command = .cancel
+        // Once per press. A key held a moment too long must not close one window after another.
+        case (true, .w):
+            command = isRepeat ? nil : .closeWindow
+        case (true, .q):
+            command = isRepeat ? nil : .quitApp
         case (true, .other):
             command = nil
         }

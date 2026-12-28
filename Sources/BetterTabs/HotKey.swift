@@ -107,7 +107,7 @@ nonisolated final class HotKey: @unchecked Sendable {
             let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
             let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
             let response = state.withLock {
-                $0.shortcut.keyDown(.init(code: code), code: code, modifiers: .init(event.flags), isRepeat: isRepeat)
+                $0.shortcut.keyDown(.init(event, code: code), code: code, modifiers: .init(event.flags), isRepeat: isRepeat)
             }
             send(response.command)
             return response.hide
@@ -157,7 +157,7 @@ private nonisolated extension ShortcutState.Modifiers {
 }
 
 private nonisolated extension ShortcutState.Key {
-    init(code: UInt16) {
+    init(_ event: CGEvent, code: UInt16) {
         switch code {
         case 48: self = .tab
         case 53: self = .escape
@@ -165,7 +165,16 @@ private nonisolated extension ShortcutState.Key {
         case 124: self = .right
         case 125: self = .down
         case 126: self = .up
-        default: self = .other
+        default:
+            // Letters by what is printed on them. On keyboards without Latin letters, by their usual place.
+            var length = 0
+            var character: UniChar = 0
+            event.keyboardGetUnicodeString(maxStringLength: 1, actualStringLength: &length, unicodeString: &character)
+            switch (length > 0 ? character : 0, code) {
+            case (0x77, _), (0x57, _), (0x80..., 13): self = .w
+            case (0x71, _), (0x51, _), (0x80..., 12): self = .q
+            default: self = .other
+            }
         }
     }
 }

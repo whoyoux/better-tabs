@@ -58,6 +58,15 @@ final class WindowTracker {
         planFocusCheck(after: .milliseconds(400))
     }
 
+    func close(_ window: AppWindow) { watchers[window.app]?.close(window.id) }
+
+    /// Asks politely, so the app can still offer to save changes.
+    func quit(_ app: pid_t) {
+        // Without Finder there is no desktop, and it has no Quit in its menu either.
+        guard let app = watchers[app]?.app, app.bundleIdentifier != "com.apple.finder" else { return }
+        app.terminate()
+    }
+
     // MARK: - Apps
 
     private func watch(_ app: NSRunningApplication) {

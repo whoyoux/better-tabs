@@ -62,6 +62,16 @@ nonisolated final class AppWatcher: @unchecked Sendable {
         DispatchQueue.global(qos: .userInteractive).async { [app] in WindowActivator.activate(window, id: id, app: app) }
     }
 
+    /// Presses the window's close button, so the app can still ask about unsaved changes.
+    func close(_ id: CGWindowID) {
+        guard let window = elements.withLock({ $0[id] }) else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [self] in
+            window.related(kAXCloseButtonAttribute)?.perform(kAXPressAction)
+            planRefresh()
+            planLateRefresh()
+        }
+    }
+
     /// Asks which window has the keyboard. Answers with nil when it is none of the known ones.
     func readFocus(_ answer: @escaping @MainActor (CGWindowID?) -> Void) {
         queue.async { [self] in

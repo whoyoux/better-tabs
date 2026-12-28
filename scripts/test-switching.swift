@@ -75,12 +75,13 @@ final class TestApp: @unchecked Sendable {
         return CGPoint(x: bounds.minX + 30, y: bounds.maxY - 30)
     }
 
-    func quit() { send("quit") }
+    var isRunning: Bool { process.isRunning }
+    func quit() { if isRunning { send("quit") } }
 }
 
 // MARK: - Keyboard
 
-let tab: CGKeyCode = 48, escape: CGKeyCode = 53, command: CGKeyCode = 55, left: CGKeyCode = 123, right: CGKeyCode = 124, letterA: CGKeyCode = 0, letterJ: CGKeyCode = 38
+let tab: CGKeyCode = 48, escape: CGKeyCode = 53, command: CGKeyCode = 55, left: CGKeyCode = 123, right: CGKeyCode = 124, letterA: CGKeyCode = 0, letterJ: CGKeyCode = 38, letterW: CGKeyCode = 13, letterQ: CGKeyCode = 12
 let source = CGEventSource(stateID: .hidSystemState)
 
 func press(_ key: CGKeyCode, _ flags: CGEventFlags = [], down: Bool? = nil) {
@@ -174,7 +175,11 @@ func stopIfDisturbed() {
 func check(_ passed: Bool, _ what: String) {
     if !passed { stopIfDisturbed() }
     print(passed ? "✔" : "✘", what)
-    if !passed { failures += 1 }
+    guard !passed else { return }
+    failures += 1
+    let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
+    print("  in front: \(front), panel: \(panel.map { "\($0)" } ?? "none")")
+    for app in [apple, banana] { print("  \(app.name):", app.events(after: now() - 1500).joined(separator: ", ")) }
 }
 
 /// Whether the window got the keyboard after `start`, and typing goes there.
@@ -218,9 +223,7 @@ if CommandLine.arguments.contains("--panel") {
     var opened = now()
     openPanel()
     check(panel != nil, "holding ⌘ shows the panel")
-    // Failed once in about 20 runs, for an unknown reason. So it says what happened.
-    let events = banana.events(after: opened)
-    check(events.isEmpty, "the active app keeps the keyboard" + (events.isEmpty ? "" : ": \(events), opened at \(opened)"))
+    check(banana.events(after: opened).isEmpty, "the active app keeps the keyboard")
     expect(apple, "green", after: letGo(), "releasing ⌘ switches")
     check(panel == nil, "and the panel is gone")
 
@@ -298,6 +301,43 @@ if CommandLine.arguments.contains("--panel") {
     _ = letGo()
     apple.send("fullscreen green")
     apple.wait("windowed green", timeout: 4)
+
+    // From here on a wrong selection would close someone's real window. So the first three are always test windows, and
+    // nothing is pressed after a failure.
+    if failures > 0 { finish("closing and quitting was not tested") }
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    let before = panel?.width ?? 0
+    press(letterW, .maskCommand)
+    check(apple.wait("closed green", timeout: 1) != nil, "W closes the selected window")
+    usleep(200_000)
+    check(panel != nil && panel!.width <= before, "and the panel stays")
+    expect(apple, "red", after: letGo(), "with the next window selected")
+    if failures > 0 { finish("quitting was not tested") }
+
+    apple.send("asks unsaved")
+    use((apple, "red"), (apple, "unsaved"), (banana, "one"))
+    openPanel()
+    let tiles = panel?.width ?? 0
+    press(letterW, .maskCommand)
+    check(apple.wait("asked unsaved", timeout: 1) != nil, "W lets the app ask about unsaved changes")
+    usleep(700_000)
+    check(panel?.width == tiles, "and the tile stays")
+    let asked = letGo()
+    check(apple.wait("active", after: asked, timeout: 1) != nil, "releasing ⌘ goes to the question")
+    if failures > 0 { finish("quitting was not tested") }
+
+    usleep(500_000)
+    use((banana, "one"), (apple, "red"))
+    openPanel()
+    press(letterQ, .maskCommand)
+    let end = now() + 1500
+    while banana.isRunning, now() < end { usleep(5000) }
+    check(!banana.isRunning, "Q quits the app of the selected window")
+    usleep(200_000)
+    check(panel != nil, "and the panel stays")
+    press(escape, .maskCommand)
+    _ = letGo()
 } else if CommandLine.arguments.contains("--windows") {
     use((banana, "one"), (apple, "green"))
     apple.send("tab second green")
@@ -371,12 +411,20 @@ if CommandLine.arguments.contains("--panel") {
 
     banana.send("new two")
     use((banana, "one"), (banana, "two"))
-    var caught = 0
+    var caught = 0, here = "two"
     let rounds = 100
     for round in 0..<rounds where round - caught < 3 {
         if round % 25 == 24 { waitForPause() }
+        let other = here == "one" ? "two" : "one"
         let start = commandTab(pause: 4000)
-        if banana.wait("key \(round % 2 == 0 ? "one" : "two")", after: start, timeout: 0.5) != nil { caught += 1 }
+        if banana.wait("key \(other)", after: start, timeout: 0.5) != nil {
+            caught += 1
+            here = other
+        } else {
+            print("  missed one, now in \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"):", banana.events(after: start - 20))
+            waitForPause()
+            banana.bringToFront(here)
+        }
     }
     check(caught == rounds, "⌘Tab right after ⌘, caught \(caught) of \(rounds)")
 

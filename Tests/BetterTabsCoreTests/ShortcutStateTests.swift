@@ -62,6 +62,18 @@ import Testing
         #expect(state.keyDown(.down, code: 125, modifiers: .command) == hidden(.moveRow(1)))
     }
 
+    @Test func closesAndQuitsOncePerPress() {
+        let state = Keyboard()
+        _ = state.modifiersChanged(to: .command)
+        #expect(state.keyDown(.w, code: 13, modifiers: .command) == .ignore)
+        #expect(state.keyDown(.q, code: 12, modifiers: .command) == .ignore)
+        _ = state.keyDown(.tab, code: tab, modifiers: .command)
+        #expect(state.keyDown(.w, code: 13, modifiers: .command) == hidden(.closeWindow))
+        #expect(state.keyDown(.w, code: 13, modifiers: .command, isRepeat: true) == hidden(nil))
+        #expect(state.keyDown(.q, code: 12, modifiers: .command) == hidden(.quitApp))
+        #expect(state.keyDown(.q, code: 12, modifiers: .command, isRepeat: true) == hidden(nil))
+    }
+
     @Test func heldTabStopsAtTheEnd() {
         let state = Keyboard()
         _ = state.modifiersChanged(to: .command)

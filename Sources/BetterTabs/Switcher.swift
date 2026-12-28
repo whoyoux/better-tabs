@@ -48,6 +48,11 @@ final class Switcher {
             guard let selection, panel.isVisible else { return }
             self.selection?.select(panel.content.layout.tile(from: selection.index, rows: rows))
             selectionChanged()
+        case .closeWindow:
+            // Only what the user can see. The tile goes away when the window does, which the app may refuse.
+            if let selection, panel.isVisible { tracker.close(selection.selected) }
+        case .quitApp:
+            if let selection, panel.isVisible { tracker.quit(selection.selected.app) }
         case .choose:
             choose()
         case .cancel:
