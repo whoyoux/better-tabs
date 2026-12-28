@@ -141,11 +141,13 @@ on if that task is waiting.
 
 ## Stage 3: The panel
 
-- [ ] **3.1 Layout and snapshot mode.** Tile sizes, rows and shrinking as pure
+- [x] **3.1 Layout and snapshot mode.** Tile sizes, rows and shrinking as pure
   functions in `BetterTabsCore`. Extend the debug-only `-snapshot <folder>` argument,
   which already draws the permission window: render the panel to PNG with sample
   windows, in light and dark, with 1, 2, 7, 15 and 40 windows.
   *Done when* the PNG files look right. Look at them after every task below.
+  Checked: rows are balanced, and icons (72 pt) get smaller only when the rows do
+  not fit, which takes more than 40 windows on a 1680x1050 display.
 - [ ] **3.2 The panel.** A non-activating `NSPanel` above everything, also over
   full-screen apps. Liquid Glass on macOS 26 and later, `NSVisualEffectView`
   before. Icons are cached. Small marks for minimized windows and hidden apps.
