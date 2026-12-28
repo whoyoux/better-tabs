@@ -28,6 +28,7 @@ final class Switcher {
 
     /// A quick ⌘Tab is over before this, and then the panel would only flash.
     private static let panelDelay = DispatchTimeInterval.milliseconds(120)
+    private static let missionControlDelay = DispatchTimeInterval.milliseconds(50)
     private static let log = Logger(subsystem: "dev.whxx.bettertabs", category: "switcher")
 
     init(preferences: Preferences, capturePermission: CapturePermission) {
@@ -177,7 +178,11 @@ final class Switcher {
         Self.log.debug("switch to \(selection.selected.id, privacy: .public), place \(selection.index + 1, privacy: .public) of \(selection.windows.count, privacy: .public)")
         close()
         tracker.activate(selection.selected)
-        DispatchQueue.global(qos: .userInitiated).async { MissionControl.closeIfOpen() }
+        // Not at once, so that it does not hold up the next ⌘Tab when they come quickly one after another.
+        let number = opening
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.missionControlDelay) { [weak self] in
+            if self?.opening == number { MissionControl.closeIfOpen() }
+        }
     }
 
     private func close() {

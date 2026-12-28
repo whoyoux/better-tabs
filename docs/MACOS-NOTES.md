@@ -34,8 +34,8 @@ signature:
 | Ad-hoc | hash of the code | **Lost with every build** |
 
 Checked by verifying a locally signed file against the requirement of the
-published Better Stats release. With a real permission, only a rebuild with
-Developer ID was tried, and it was kept.
+published Better Stats release. With a real permission, a rebuild with Developer ID and
+the change from a local build to release 0.1.0 were tried, and it was kept.
 
 The owner's local Developer ID certificate cannot sign after **1 February 2027**.
 Local builds then fall back to Apple Development, and the permission has to be
@@ -116,6 +116,12 @@ No single source is enough:
 - Minimized windows are listed from every Space, but their subrole turns from
   `AXStandardWindow` into `AXDialog`.
 - Palettes are `AXFloatingWindow`.
+
+**Call `CGWindowListCopyWindowInfo` only on the main thread.** It waits for the last Core
+Animation transaction of the app (`SLSConnectionSynchronizeSLSCATransaction`) and holds a
+lock that the main thread needs to commit the next one. Called in the background right
+after the panel closed, it stopped the main thread for 490 ms, in about 3 of 1000
+switches. Seen with `sample`. `WindowServer` is the only place that calls it.
 
 ## Switching to a window
 

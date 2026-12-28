@@ -168,13 +168,9 @@ nonisolated final class AppWatcher: @unchecked Sendable {
 
     /// Finds windows that were on other Spaces before this app started, by trying element numbers one by one.
     private func searchOtherSpaces(besides known: Set<CGWindowID>, _ visibleSpaces: Set<Int>) -> [CGWindowID: WindowElement] {
-        let list = CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        var missing = Set(list.compactMap { window -> CGWindowID? in
-            guard window[kCGWindowOwnerPID as String] as? pid_t == pid, window[kCGWindowLayer as String] as? Int == 0,
-                  let id = window[kCGWindowNumber as String] as? CGWindowID, !known.contains(id),
-                  isElsewhere(id, visibleSpaces) else { return nil }
-            return id
-        })
+        let list = DispatchQueue.main.sync { WindowServer.allWindows() }
+        var missing = Set(list.filter { $0.app == pid && $0.layer == 0 && !known.contains($0.id) }.map(\.id))
+            .filter { isElsewhere($0, visibleSpaces) }
         var found: [CGWindowID: WindowElement] = [:]
         let end = Date(timeIntervalSinceNow: 1)
         for number in 0..<UInt64(2000) where !missing.isEmpty && Date() < end {
