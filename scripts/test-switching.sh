@@ -3,6 +3,7 @@
 #
 # Usage: scripts/test-switching.sh              the shortcut and the order of windows, about 25 seconds
 #        scripts/test-switching.sh --windows    tabs, palettes, a frozen app and full screen, about 25 seconds
+#        scripts/test-switching.sh --panel      the panel: keys, mouse, closing and quitting, about 25 seconds
 #
 # The app that runs this needs the same permission as Better Tabs. Do not use the Mac meanwhile.
 set -euo pipefail
@@ -17,5 +18,12 @@ wait
 pkill -x BetterTabs && sleep 0.5 || true
 open -g "build/Better Tabs.app"
 sleep 2
-trap 'pkill -f "^$PWD/build/test-windows" || true' EXIT
-"build/test-switching" "$PWD/build/test-windows" "$@"
+LOG=$(mktemp)
+/usr/bin/log stream --level debug --predicate 'subsystem == "dev.whxx.bettertabs" AND eventMessage BEGINSWITH "panel with"' > "$LOG" &
+trap 'kill %?log 2>/dev/null; rm -f "$LOG"; pkill -f "^$PWD/build/test-windows" || true' EXIT
+STATUS=0
+"build/test-switching" "$PWD/build/test-windows" "$@" || STATUS=$?
+sleep 0.5
+awk '/ms$/ && /panel with/ { n++; time = $(NF - 1); if (time > slowest) slowest = time }
+    END { if (n) printf "  drawing the panel: slowest of %d took %.0f ms\n", n, slowest }' "$LOG"
+exit $STATUS

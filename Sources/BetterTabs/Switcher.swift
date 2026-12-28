@@ -2,42 +2,142 @@ import AppKit
 import BetterTabsCore
 import OSLog
 
-/// Joins the shortcut, the list of windows and the switch itself.
+/// Joins the shortcut, the list of windows, the panel and the switch itself.
 final class Switcher {
     private let tracker = WindowTracker()
+    private let panel = SwitcherPanel()
     private lazy var hotKey = HotKey { [weak self] in self?.handle($0) }
+    /// Set while the switcher is open, also before the panel is on screen.
     private var selection: Selection?
+    /// Counts openings, so a delayed panel does not appear for one that is over.
+    private var opening = 0
+    /// Runs only while the switcher is open.
+    private var modifierCheck: Timer?
+    private var clickMonitor: Any?
 
+    /// A quick ⌘Tab is over before this, and then the panel would only flash.
+    private static let panelDelay = DispatchTimeInterval.milliseconds(120)
     private static let log = Logger(subsystem: "dev.whxx.bettertabs", category: "switcher")
 
     /// - Returns: false when macOS does not allow it.
     func start() -> Bool {
         guard hotKey.start() else { return false }
+        tracker.onChange = { [weak self] in self?.windowsChanged() }
+        panel.content.onHover = { [weak self] in self?.hover($0) }
+        panel.content.onClick = { [weak self] in self?.click($0) }
         tracker.start()
+        panel.prepare()
         return true
     }
 
     func stop() {
+        close()
         hotKey.stop()
         tracker.stop()
-        selection = nil
     }
 
     private func handle(_ command: ShortcutState.Command) {
         Self.log.debug("\(String(describing: command), privacy: .public)")
         switch command {
         case .open(let backwards):
-            selection = Selection(tracker.list.choices(), focused: tracker.list.focused, backwards: backwards)
-        case .move(let steps):
-            selection?.move(by: steps)
+            open(backwards: backwards)
+        case .move(let steps, let wraps):
+            selection?.move(by: steps, wraps: wraps)
+            selectionChanged()
+        case .moveRow(let rows):
+            guard let selection, panel.isVisible else { return }
+            self.selection?.select(panel.content.layout.tile(from: selection.index, rows: rows))
+            selectionChanged()
+        case .closeWindow:
+            // Only what the user can see. The tile goes away when the window does, which the app may refuse.
+            if let selection, panel.isVisible { tracker.close(selection.selected) }
+        case .quitApp:
+            if let selection, panel.isVisible { tracker.quit(selection.selected.app) }
         case .choose:
-            if let selection {
-                Self.log.debug("switch to \(selection.selected.id, privacy: .public), place \(selection.index + 1, privacy: .public) of \(selection.windows.count, privacy: .public)")
-                tracker.activate(selection.selected)
-            }
-            selection = nil
+            choose()
         case .cancel:
-            selection = nil
+            close()
         }
+    }
+
+    private func open(backwards: Bool) {
+        selection = Selection(tracker.list.choices(), focused: tracker.list.focused, backwards: backwards)
+        guard selection != nil else { return }
+        opening += 1
+        let number = opening
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.panelDelay) { [weak self] in
+            if let self, opening == number { showPanel() }
+        }
+        modifierCheck?.invalidate()
+        modifierCheck = .scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.hotKey.checkModifiers() }
+        }
+    }
+
+    /// Windows can close, and change their titles, while the switcher is open.
+    private func windowsChanged() {
+        guard let selection else { return }
+        self.selection = selection.updated(from: tracker.list.windows)
+        if self.selection == nil {
+            close()
+            hotKey.close()
+        } else if panel.isVisible {
+            showPanel()
+        }
+    }
+
+    private func showPanel() {
+        guard let selection else { return }
+        if clickMonitor == nil {
+            // Sees only clicks in other apps. They still get the click.
+            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+                self?.close()
+                self?.hotKey.close()
+            }
+        }
+        let start = ContinuousClock.now
+        panel.show(selection.windows.map(tile), selected: selection.index)
+        CATransaction.flush()
+        Self.log.debug("panel with \(selection.windows.count, privacy: .public) tiles in \(start.duration(to: .now) / .milliseconds(1), privacy: .public) ms")
+    }
+
+    private func selectionChanged() {
+        if let selection, panel.isVisible { panel.content.select(selection.index) }
+    }
+
+    private func hover(_ index: Int) {
+        guard let selection, selection.index != index else { return }
+        self.selection?.select(index)
+        selectionChanged()
+    }
+
+    private func click(_ index: Int) {
+        selection?.select(index)
+        choose()
+        hotKey.close()
+    }
+
+    private func choose() {
+        guard let selection else { return }
+        Self.log.debug("switch to \(selection.selected.id, privacy: .public), place \(selection.index + 1, privacy: .public) of \(selection.windows.count, privacy: .public)")
+        close()
+        tracker.activate(selection.selected)
+    }
+
+    private func close() {
+        selection = nil
+        modifierCheck?.invalidate()
+        clickMonitor.map(NSEvent.removeMonitor)
+        clickMonitor = nil
+        panel.orderOut(nil)
+    }
+
+    private func tile(for window: AppWindow) -> Tile {
+        let app = tracker.apps[window.app]
+        let names = app?.names ?? []
+        return Tile(
+            icon: app?.icon, title: WindowTitle.short(window.title, appNames: names), appName: names.first ?? "",
+            state: window.isMinimized ? .minimized : tracker.list.hiddenApps.contains(window.app) ? .hidden : .normal
+        )
     }
 }

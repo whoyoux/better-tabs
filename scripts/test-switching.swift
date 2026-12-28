@@ -45,6 +45,10 @@ final class TestApp: @unchecked Sendable {
         return nil
     }
 
+    func events(after start: Double) -> [String] {
+        lock.withLock { lines.filter { $0.time > start }.map { "\($0.time) \($0.text)" } }
+    }
+
     /// The window that has the keyboard, according to the last report.
     private var keyWindow: String? {
         let last = lock.withLock { lines.last { $0.text.hasPrefix("key ") || $0.text.hasPrefix("nokey ") } }
@@ -63,12 +67,21 @@ final class TestApp: @unchecked Sendable {
         usleep(400_000) // Better Tabs waits for things to calm down before it looks
     }
 
-    func quit() { send("quit") }
+    /// A place near the bottom left corner of a window.
+    func corner(_ label: String) -> CGPoint {
+        let number = lock.withLock { lines.last { $0.text.hasPrefix("window \(label) ") } }!.text.split(separator: " ").last!
+        let windows = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(number)!) as! [[String: Any]]
+        let bounds = CGRect(dictionaryRepresentation: windows[0][kCGWindowBounds as String] as! CFDictionary)!
+        return CGPoint(x: bounds.minX + 30, y: bounds.maxY - 30)
+    }
+
+    var isRunning: Bool { process.isRunning }
+    func quit() { if isRunning { send("quit") } }
 }
 
 // MARK: - Keyboard
 
-let tab: CGKeyCode = 48, escape: CGKeyCode = 53, command: CGKeyCode = 55, letterA: CGKeyCode = 0, letterJ: CGKeyCode = 38
+let tab: CGKeyCode = 48, escape: CGKeyCode = 53, command: CGKeyCode = 55, left: CGKeyCode = 123, right: CGKeyCode = 124, letterA: CGKeyCode = 0, letterJ: CGKeyCode = 38, letterW: CGKeyCode = 13, letterQ: CGKeyCode = 12
 let source = CGEventSource(stateID: .hidSystemState)
 
 func press(_ key: CGKeyCode, _ flags: CGEventFlags = [], down: Bool? = nil) {
@@ -102,6 +115,48 @@ func waitForPause() {
     pausedAt = now()
 }
 
+// MARK: - The panel
+
+/// Where the panel is, or nil when it is not on screen.
+var panel: CGRect? {
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+    let window = windows.first {
+        $0[kCGWindowOwnerName as String] as? String == "Better Tabs" && $0[kCGWindowLayer as String] as? Int == Int(NSWindow.Level.popUpMenu.rawValue)
+    }
+    return (window?[kCGWindowBounds as String]).flatMap { CGRect(dictionaryRepresentation: $0 as! CFDictionary) }
+}
+
+/// The middle of a tile in the first row, for the default size.
+func tile(_ index: Int) -> CGPoint {
+    let panel = panel ?? .zero
+    return CGPoint(x: panel.minX + 16 + CGFloat(index) * 136 + 66, y: panel.minY + 70)
+}
+
+/// With ⌘ held, like in real use.
+func mouse(_ type: CGEventType, at place: CGPoint) {
+    let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: place, mouseButton: .left)!
+    event.flags = .maskCommand
+    event.post(tap: .cghidEventTap)
+    usleep(30_000)
+    pausedAt = now() // This was not the user.
+}
+
+/// Presses ⌘Tab and keeps holding ⌘ until the panel is there.
+func openPanel() {
+    waitForPause()
+    press(command, .maskCommand, down: true)
+    usleep(1000)
+    press(tab, .maskCommand)
+    usleep(300_000)
+}
+
+/// Returns when ⌘ was released.
+func letGo() -> Double {
+    let time = now()
+    press(command, [], down: false)
+    return time
+}
+
 // MARK: - Checks
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -120,7 +175,11 @@ func stopIfDisturbed() {
 func check(_ passed: Bool, _ what: String) {
     if !passed { stopIfDisturbed() }
     print(passed ? "✔" : "✘", what)
-    if !passed { failures += 1 }
+    guard !passed else { return }
+    failures += 1
+    let front = NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"
+    print("  in front: \(front), panel: \(panel.map { "\($0)" } ?? "none")")
+    for app in [apple, banana] { print("  \(app.name):", app.events(after: now() - 1500).joined(separator: ", ")) }
 }
 
 /// Whether the window got the keyboard after `start`, and typing goes there.
@@ -153,7 +212,133 @@ func use(_ windows: (TestApp, String)...) {
     for (app, label) in windows { app.bringToFront(label) }
 }
 
-if CommandLine.arguments.contains("--windows") {
+if CommandLine.arguments.contains("--panel") {
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    let quick = commandTab()
+    var flashed = false
+    while now() - quick < 250 { flashed = flashed || panel != nil }
+    check(!flashed, "a quick ⌘Tab shows no panel")
+    use((banana, "one"))
+
+    var opened = now()
+    openPanel()
+    check(panel != nil, "holding ⌘ shows the panel")
+    check(banana.events(after: opened).isEmpty, "the active app keeps the keyboard")
+    expect(apple, "green", after: letGo(), "releasing ⌘ switches")
+    check(panel == nil, "and the panel is gone")
+
+    opened = now()
+    openPanel()
+    press(escape, .maskCommand)
+    usleep(100_000)
+    check(panel == nil, "Escape closes the panel")
+    _ = letGo()
+    check(apple.wait("nokey", after: opened, timeout: 0.3) == nil, "and nothing is switched")
+
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    press(right, .maskCommand)
+    usleep(30_000)
+    expect(apple, "red", after: letGo(), "right arrow")
+    openPanel()
+    for key in [right, left, left] { press(key, .maskCommand); usleep(30_000) }
+    usleep(1_300_000) // Longer than the check whether ⌘ is still held.
+    check(panel != nil, "the panel stays as long as ⌘ is held")
+    let same = letGo()
+    check(apple.wait("nokey", after: same, timeout: 0.3) == nil, "left arrow, back to the window in use")
+
+    apple.send("new blue")
+    use((apple, "green"), (apple, "blue"), (banana, "one"))
+    openPanel()
+    let width = panel?.width ?? 0
+    apple.send("close blue")
+    apple.wait("closed blue")
+    usleep(200_000)
+    check(panel != nil && panel!.width <= width, "the panel stays when the selected window closes by itself")
+    expect(apple, "green", after: letGo(), "and the next window is selected")
+
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    let pointer = CGEvent(source: nil)!.location
+    openPanel()
+    let red = tile(2)
+    press(escape, .maskCommand)
+    _ = letGo()
+    CGWarpMouseCursorPosition(red) // Moves the pointer without telling anyone.
+    openPanel()
+    expect(apple, "green", after: letGo(), "a pointer that does not move selects nothing")
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    mouse(.mouseMoved, at: tile(1))
+    mouse(.mouseMoved, at: tile(2))
+    expect(apple, "red", after: letGo(), "hovering selects")
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    let clicked = now()
+    mouse(.leftMouseDown, at: tile(2))
+    mouse(.leftMouseUp, at: tile(2))
+    check(apple.wait("key red", after: clicked, timeout: 1) != nil && panel == nil, "a click switches at once")
+    let released = letGo()
+    check(apple.wait("nokey", after: released, timeout: 0.3) == nil, "and releasing ⌘ afterwards does nothing")
+    use((banana, "one"))
+    openPanel()
+    let outside = banana.corner("one")
+    check(panel?.contains(outside) == false, "there is a place to click outside the panel")
+    let missed = now()
+    mouse(.leftMouseDown, at: outside)
+    mouse(.leftMouseUp, at: outside)
+    check(panel == nil, "a click outside closes the panel")
+    _ = letGo()
+    check(banana.wait("nokey", after: missed, timeout: 0.3) == nil, "and nothing is switched")
+    CGWarpMouseCursorPosition(pointer)
+    pausedAt = now()
+
+    apple.send("fullscreen green")
+    apple.wait("fullscreen green", timeout: 4)
+    usleep(700_000)
+    openPanel()
+    check(panel != nil, "the panel opens over a full screen window")
+    press(escape, .maskCommand)
+    _ = letGo()
+    apple.send("fullscreen green")
+    apple.wait("windowed green", timeout: 4)
+
+    // From here on a wrong selection would close someone's real window. So the first three are always test windows, and
+    // nothing is pressed after a failure.
+    if failures > 0 { finish("closing and quitting was not tested") }
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    let before = panel?.width ?? 0
+    press(letterW, .maskCommand)
+    check(apple.wait("closed green", timeout: 1) != nil, "W closes the selected window")
+    usleep(200_000)
+    check(panel != nil && panel!.width <= before, "and the panel stays")
+    expect(apple, "red", after: letGo(), "with the next window selected")
+    if failures > 0 { finish("quitting was not tested") }
+
+    apple.send("asks unsaved")
+    use((apple, "red"), (apple, "unsaved"), (banana, "one"))
+    openPanel()
+    let tiles = panel?.width ?? 0
+    press(letterW, .maskCommand)
+    check(apple.wait("asked unsaved", timeout: 1) != nil, "W lets the app ask about unsaved changes")
+    usleep(700_000)
+    check(panel?.width == tiles, "and the tile stays")
+    let asked = letGo()
+    check(apple.wait("active", after: asked, timeout: 1) != nil, "releasing ⌘ goes to the question")
+    if failures > 0 { finish("quitting was not tested") }
+
+    usleep(500_000)
+    use((banana, "one"), (apple, "red"))
+    openPanel()
+    press(letterQ, .maskCommand)
+    let end = now() + 1500
+    while banana.isRunning, now() < end { usleep(5000) }
+    check(!banana.isRunning, "Q quits the app of the selected window")
+    usleep(200_000)
+    check(panel != nil, "and the panel stays")
+    press(escape, .maskCommand)
+    _ = letGo()
+} else if CommandLine.arguments.contains("--windows") {
     use((banana, "one"), (apple, "green"))
     apple.send("tab second green")
     usleep(900_000)
@@ -226,12 +411,20 @@ if CommandLine.arguments.contains("--windows") {
 
     banana.send("new two")
     use((banana, "one"), (banana, "two"))
-    var caught = 0
+    var caught = 0, here = "two"
     let rounds = 100
     for round in 0..<rounds where round - caught < 3 {
         if round % 25 == 24 { waitForPause() }
+        let other = here == "one" ? "two" : "one"
         let start = commandTab(pause: 4000)
-        if banana.wait("key \(round % 2 == 0 ? "one" : "two")", after: start, timeout: 0.5) != nil { caught += 1 }
+        if banana.wait("key \(other)", after: start, timeout: 0.5) != nil {
+            caught += 1
+            here = other
+        } else {
+            print("  missed one, now in \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing"):", banana.events(after: start - 20))
+            waitForPause()
+            banana.bringToFront(here)
+        }
     }
     check(caught == rounds, "⌘Tab right after ⌘, caught \(caught) of \(rounds)")
 

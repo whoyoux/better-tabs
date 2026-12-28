@@ -4,7 +4,9 @@ import OSLog
 
 /// Keeps the list of windows up to date from notifications, so it is ready before ⌘Tab is pressed.
 final class WindowTracker {
-    private(set) var list = WindowList()
+    private(set) var list = WindowList() { didSet { onChange?() } }
+    private(set) var apps: [pid_t: AppDescription] = [:]
+    var onChange: (() -> Void)?
     private var watchers: [pid_t: AppWatcher] = [:]
     private var observations: [any NSObjectProtocol] = []
     /// When to look which window has the keyboard. Only the last plan counts.
@@ -43,6 +45,7 @@ final class WindowTracker {
         observations = []
         watchers.values.forEach { $0.stop() }
         watchers = [:]
+        apps = [:]
         list = WindowList()
     }
 
@@ -53,6 +56,15 @@ final class WindowTracker {
         list.focus(window.id)
         // While apps change places, the new one can still name its previous window. So look again only when it is over.
         planFocusCheck(after: .milliseconds(400))
+    }
+
+    func close(_ window: AppWindow) { watchers[window.app]?.close(window.id) }
+
+    /// Asks politely, so the app can still offer to save changes.
+    func quit(_ app: pid_t) {
+        // Without Finder there is no desktop, and it has no Quit in its menu either.
+        guard let app = watchers[app]?.app, app.bundleIdentifier != "com.apple.finder" else { return }
+        app.terminate()
     }
 
     // MARK: - Apps
@@ -68,10 +80,17 @@ final class WindowTracker {
         watchers[pid] = watcher
         list.setHidden(app.isHidden, app: pid)
         watcher.start()
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let description = AppDescription(app)
+            DispatchQueue.main.async {
+                if self?.watchers[pid] === watcher { self?.apps[pid] = description }
+            }
+        }
     }
 
     private func forget(_ pid: pid_t) {
         watchers.removeValue(forKey: pid)?.stop()
+        apps[pid] = nil
         list.remove(app: pid)
         logList()
     }

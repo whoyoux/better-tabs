@@ -119,4 +119,29 @@ import Testing
         selection.move(by: -1)
         #expect(selection.index == 3)
     }
+
+    @Test func stopsAtTheEndsWhenAsked() {
+        var selection = Selection(windows, focused: 1)!
+        selection.move(by: 5, wraps: false)
+        #expect(selection.index == 3)
+        selection.move(by: -5, wraps: false)
+        #expect(selection.index == 0)
+    }
+
+    @Test func nextWindowTakesThePlaceOfAClosedOne() {
+        var selection = Selection(windows, focused: 1)!
+        selection.select(2)
+        #expect(selection.updated(from: windows.filter { $0.id != 3 })?.selected.id == 4)
+        #expect(selection.updated(from: windows.filter { $0.id != 1 })?.selected.id == 3)
+        #expect(selection.updated(from: [windows[0], windows[1]])?.selected.id == 2)
+        #expect(selection.updated(from: []) == nil)
+    }
+
+    @Test func keepsItsOrderAndTakesNewTitles() {
+        let selection = Selection(windows, focused: 1)!
+        let current = [AppWindow(id: 9, app: 1), AppWindow(id: 2, app: 1, title: "new")] + windows.filter { $0.id != 2 }
+        let updated = selection.updated(from: current)
+        #expect(updated?.windows.map(\.id) == [1, 2, 3, 4])
+        #expect(updated?.selected.title == "new")
+    }
 }

@@ -81,6 +81,9 @@ nonisolated final class HotKey: @unchecked Sendable {
     /// The switcher closed without the keyboard, for example with a click.
     func close() { state.withLock { $0.shortcut.close() } }
 
+    /// Looks whether the modifier key is still held, in case macOS did not tell. An open switcher would stay forever.
+    func checkModifiers() { modifiersChanged(to: ShortcutState.Modifiers(CGEventSource.flagsState(.combinedSessionState))) }
+
     // MARK: - On the keyboard thread
 
     private func makeTap(at step: CGEventTapLocation, for types: [CGEventType]) -> CFMachPort? {
@@ -102,7 +105,10 @@ nonisolated final class HotKey: @unchecked Sendable {
             return false
         case .keyDown:
             let code = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-            let response = state.withLock { $0.shortcut.keyDown(.init(code: code), code: code, modifiers: .init(event.flags)) }
+            let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+            let response = state.withLock {
+                $0.shortcut.keyDown(.init(event, code: code), code: code, modifiers: .init(event.flags), isRepeat: isRepeat)
+            }
             send(response.command)
             return response.hide
         case .keyUp:
@@ -131,7 +137,7 @@ nonisolated final class HotKey: @unchecked Sendable {
         guard let taps = state.withLock({ $0.taps }) else { return }
         CGEvent.tapEnable(tap: taps.modifiers, enable: true)
         // ⌘ may have been pressed or released without us.
-        modifiersChanged(to: ShortcutState.Modifiers(CGEventSource.flagsState(.hidSystemState)))
+        checkModifiers()
     }
 
     private func send(_ command: ShortcutState.Command?) {
@@ -151,11 +157,24 @@ private nonisolated extension ShortcutState.Modifiers {
 }
 
 private nonisolated extension ShortcutState.Key {
-    init(code: UInt16) {
+    init(_ event: CGEvent, code: UInt16) {
         switch code {
         case 48: self = .tab
         case 53: self = .escape
-        default: self = .other
+        case 123: self = .left
+        case 124: self = .right
+        case 125: self = .down
+        case 126: self = .up
+        default:
+            // Letters by what is printed on them. On keyboards without Latin letters, by their usual place.
+            var length = 0
+            var character: UniChar = 0
+            event.keyboardGetUnicodeString(maxStringLength: 1, actualStringLength: &length, unicodeString: &character)
+            switch (length > 0 ? character : 0, code) {
+            case (0x77, _), (0x57, _), (0x80..., 13): self = .w
+            case (0x71, _), (0x51, _), (0x80..., 12): self = .q
+            default: self = .other
+            }
         }
     }
 }

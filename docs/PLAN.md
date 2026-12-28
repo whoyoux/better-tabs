@@ -35,8 +35,8 @@ on if that task is waiting.
 
 - **Tap ⌘Tab:** goes straight to the previous window. No panel flashes.
 - **Hold ⌘:** the panel appears after about 120 ms. Tab goes on, Shift+Tab goes
-  back, arrows move, and both ends wrap around. Releasing ⌘ switches. Escape
-  cancels.
+  back, arrows move, and both ends wrap around, except while a key is held down.
+  Releasing ⌘ switches. Escape cancels.
 - **Order:** most recently used window first, like Windows. The second tile is
   selected at the start.
 - **Mouse:** hovering selects and a click switches. The pointer counts only after
@@ -141,33 +141,53 @@ on if that task is waiting.
 
 ## Stage 3: The panel
 
-- [ ] **3.1 Layout and snapshot mode.** Tile sizes, rows and shrinking as pure
+- [x] **3.1 Layout and snapshot mode.** Tile sizes, rows and shrinking as pure
   functions in `BetterTabsCore`. Extend the debug-only `-snapshot <folder>` argument,
   which already draws the permission window: render the panel to PNG with sample
   windows, in light and dark, with 1, 2, 7, 15 and 40 windows.
   *Done when* the PNG files look right. Look at them after every task below.
-- [ ] **3.2 The panel.** A non-activating `NSPanel` above everything, also over
+  Checked: rows are balanced, and icons (72 pt) get smaller only when the rows do
+  not fit, which takes more than 40 windows on a 1680x1050 display.
+- [x] **3.2 The panel.** A non-activating `NSPanel` above everything, also over
   full-screen apps. Liquid Glass on macOS 26 and later, `NSVisualEffectView`
   before. Icons are cached. Small marks for minimized windows and hidden apps.
   Respects Reduce Transparency, Increase Contrast and Reduce Motion.
   *Done when* it opens within the budget and never takes focus from the active
   app.
-- [ ] **3.3 Keyboard.** Tab, Shift+Tab, arrows, Escape, releasing ⌘, holding Tab to
+  Checked: 2 ms (30 ms the first time, so that happens unseen at the start). There
+  are no animations, so Reduce Motion changes nothing. The look before macOS 26 and
+  with Reduce Transparency was not seen.
+- [x] **3.3 Keyboard.** Tab, Shift+Tab, arrows, Escape, releasing ⌘, holding Tab to
   repeat, and the 120 ms delay. The state machine is in `BetterTabsCore`.
   *Done when* unit tests cover every path, including ⌘ released before the panel
   is drawn and the selected window closing by itself.
-- [ ] **3.4 Mouse.** Hover and click as described above, and a click outside
+  Checked, also from the outside with `scripts/test-switching.sh --panel`. While a
+  key is held down the selection stops at the end instead of going around. In case
+  macOS does not report that ⌘ was released, an open switcher looks twice a second.
+- [x] **3.4 Mouse.** Hover and click as described above, and a click outside
   cancels.
   *Done when* it works by hand and an unmoved pointer changes nothing.
-- [ ] **3.5 W and Q.** Close through the window's own close button, quit with
+  Checked with synthetic mouse events. The pointer has to move more than 3 points,
+  so a shaken desk selects nothing.
+- [x] **3.5 W and Q.** Close through the window's own close button, quit with
   `terminate()`, never by force. Better Tabs keeps the panel open and moves the
   selection to the next tile.
   *Done when* both work on test windows, and a window that asks "Save changes?"
   keeps its tile.
+  Checked with `scripts/test-switching.sh --panel`. Closing also works on minimized
+  windows and in hidden apps. Finder is never quit, because the desktop would go
+  with it.
+  Three of about ten test runs had one failure each, in a different place, while
+  another session was building and starting Better Stats on the same Mac. Later runs
+  were clean, so the cause is not proven. The script now prints what happened.
 - [ ] **3.6 Cost check.** `scripts/measure.sh` from Better Stats, plus times for
   opening the panel and switching.
   *Done when* the results are written below, the budgets in AGENTS.md are updated,
   and **the owner has used it for a day** and said what feels wrong.
+  Measured on a MacBook Air M1 with 6 windows open: 0.00% CPU and 17 MB with the
+  switcher closed, 19 MB after opening it 21 times. Drawing the panel usually takes
+  5-12 ms, 26 ms the first time. The chosen window has the keyboard after 16 ms, 31 ms
+  at most. *Still open:* the owner's day of use.
 
 ## Stage 4: Settings
 
