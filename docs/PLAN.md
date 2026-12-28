@@ -286,7 +286,10 @@ names.
 - [x] **7.4 README.** Screenshots, install steps, why the permission is needed, and
   a privacy note: no network requests, and keys are seen only while ⌘ is held.
   `scripts/make-screenshots.sh` repeats the pictures.
-- [ ] **7.5 Release 1.0.0** after the owner tries the build and agrees.
+- [x] **7.5 Release 1.0.0** after the owner tries the build and agrees.
+  The owner asked for it on 28 Dec 2026, before the open tasks above. They stay open.
+  Checked: the files from GitHub pass `spctl` and `stapler validate`, and the copy in
+  `/Applications` kept its settings, permissions and launch at login.
 
 ## Not in 1.0
 

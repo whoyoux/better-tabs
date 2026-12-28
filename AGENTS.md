@@ -28,6 +28,7 @@ Do not reopen these without asking the owner.
 | Launch at login | On by default, can be turned off in Settings. |
 | Repository | `whoyoux/better-tabs`, public. |
 | Releases | Signed with the owner's developer account, the same way as `whoyoux/better-stats`. |
+| Public texts | Release notes and the README never list what was not tested. Tell the owner in the chat instead. |
 
 Defaults chosen by the planning agent, mostly to match Better Stats. The owner
 may change them: app name `Better Tabs`, executable `BetterTabs`, bundle id
