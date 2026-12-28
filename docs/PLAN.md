@@ -59,7 +59,7 @@ on if that task is waiting.
   `BetterTabs`, `BetterTabsCore` and `BetterTabsCoreTests`. MIT `LICENSE`,
   `.gitignore`.
   *Done when* `swift build` and `swift test` pass.
-- [ ] **1.3 App bundle.** `build.sh` from Better Stats with new names. When
+- [x] **1.3 App bundle.** `build.sh` from Better Stats with new names. When
   `SIGN_IDENTITY` is not set, use a local Developer ID certificate, then an Apple
   Development one, and only then ad-hoc, with a warning that macOS will forget the
   permission.
