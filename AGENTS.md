@@ -49,7 +49,8 @@ Rules that follow:
 
 1. **Never look for windows when ⌘Tab is pressed.** Asking apps took 12-44 ms
    each. The list is kept up to date by notifications and is ready beforehand.
-2. No polling. Nothing runs on a timer while the switcher is closed.
+2. No polling. Nothing runs on a timer while the switcher is closed. The only
+   exception is the permission window, while it is open.
 3. **Listen to the keyboard only while ⌘ is held.** Normal typing never passes
    through the app. This is also a promise to users, so keep it true.
 4. The keyboard callback only updates state and returns. It never calls another
@@ -103,7 +104,11 @@ The owner is usually working on it at the same time.
   or mouse input, and put focus back. Say so in the chat first.
 - Use the windows of `scripts/test-windows.swift` (task 2.1), never the owner's,
   to test closing, quitting and minimizing.
-- Look at the interface with snapshot mode (task 3.1) instead of screenshots.
+- Look at the interface with snapshot mode instead of screenshots:
+  `swift run BetterTabs -snapshot build/snapshots`.
+- Never run `tccutil reset` for `dev.whxx.bettertabs`: the owner would have to grant
+  the permission again. To test without it, use an ad-hoc signed copy with another
+  bundle id and executable name.
 - Do not log or commit window titles. They are private.
 
 ## How to work
