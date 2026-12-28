@@ -65,7 +65,7 @@ on if that task is waiting.
   permission.
   *Done when* the app has no Dock icon and
   `codesign --verify --strict` passes.
-- [ ] **1.4 CI.** `.github/workflows/build.yml` from Better Stats: tests and an
+- [x] **1.4 CI.** `.github/workflows/build.yml` from Better Stats: tests and an
   ad-hoc build, no secrets, actions pinned to commit SHAs.
   *Done when* the run is green on GitHub.
 - [x] **1.5 Menu bar item and permission.** An icon with a menu: Settings (from
