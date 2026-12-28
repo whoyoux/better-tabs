@@ -1,0 +1,13 @@
+.DS_Store
+.build/
+build/
+dist/
+*.xcodeproj/
+.swiftpm/
+
+# Signing material must never be committed
+*.p12
+*.p8
+*.cer
+*.key
+*.certSigningRequest

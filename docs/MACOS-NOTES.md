@@ -1,0 +1,118 @@
+# What macOS allows
+
+Tested on 28 Dec 2026 on the owner's MacBook Air M1, macOS 27.2.1, one display,
+one Space. `scripts/probe-windows.swift` repeats the read-only checks.
+
+## Permissions
+
+| Permission | Needed for | When it is asked for |
+| --- | --- | --- |
+| Accessibility | Catching ⌘Tab, reading titles, switching to one window | First launch |
+| Screen Recording | Thumbnails only | When the user turns them on |
+
+Titles come from the Accessibility API, so they do not need Screen Recording.
+`CGWindowListCopyWindowInfo` returns titles only with Screen Recording: do not rely
+on it for them. Chrome's title was also longer through Accessibility (125 characters
+against 60), so expect a suffix to cut off.
+
+### The permission survives updates, if signing is right
+
+macOS remembers the permission for a *designated requirement*, taken from the
+signature:
+
+| Signed with | Requirement | Permission after a rebuild or update |
+| --- | --- | --- |
+| Developer ID, old or new (G2) authority | bundle id + team | Kept, also between a local build and a GitHub release |
+| Apple Development | bundle id + certificate name | Kept between local builds. Asked again when moving to a release |
+| Ad-hoc | hash of the code | **Lost with every build** |
+
+Checked by verifying a locally signed file against the requirement of the
+published Better Stats release. Not checked with a real permission.
+
+The owner's local Developer ID certificate cannot sign after **1 February 2027**.
+Local builds then fall back to Apple Development, and the permission has to be
+granted once more.
+
+## Catching ⌘Tab
+
+An active event tap (`CGEvent.tapCreate`, `.cgSessionEventTap`,
+`.headInsertEventTap`, `.defaultTap`) gets ⌘Tab before the Dock does:
+
+| | Our tap saw Tab | System switcher appeared |
+| --- | --- | --- |
+| Tap off (control) | no | yes |
+| Tap on, 3 tries | yes | no |
+
+Two taps were used. One listens to modifier keys and turns the other on when ⌘
+goes down. Tab was caught even 1 ms after ⌘, with synthetic events.
+
+- The slowest modifier callback took 8.8 ms, probably the first one. Measure this
+  again in task 2.5.
+- Compared with the private `CGSSetSymbolicHotKeyEnabled`, a tap is safer: when the
+  app dies, the tap dies and the system switcher is back. A disabled system
+  shortcut could stay disabled after a crash.
+- **Not tested:** password fields. While one has focus, macOS hides key presses from
+  taps, so the system switcher will probably appear instead. That is acceptable
+  for 1.0.
+- **Not tested:** removing the Accessibility permission while a tap is on. It is
+  known to be able to block input, so handle it before anyone uses the app.
+
+## Finding windows
+
+No single source is enough:
+
+| Source | Good for | Problem |
+| --- | --- | --- |
+| `CGWindowListCopyWindowInfo` | Fast (5-62 ms), stacking order | Includes windows that are not really there |
+| `kAXWindowsAttribute` | Real windows, titles, minimized state | 12-44 ms per app. By report, only the current Space |
+| `_AXUIElementCreateWithRemoteToken` (private) | Windows on other Spaces | 20-253 ms per app for 1000 ids |
+
+- **Ghost windows are common.** Activity Monitor, with its window closed, still
+  had a 960x640 one with a title and a Space. T3 Code had a 500x500 one.
+  Accessibility did not list either. So a window counts only when Accessibility
+  confirms it.
+- Finder's Accessibility list includes the desktop itself, with no window id and no
+  subrole. Skip it.
+- `_AXUIElementGetWindow` (private) gives the window id that connects the sources.
+- The remote token method found the right windows of Chrome and T3 Code and no
+  ghosts. Use it once per app, in the background, and only when
+  `CGWindowListCopyWindowInfo` shows an unknown window on another Space
+  (`CGSCopySpacesForWindows`).
+- An Accessibility element that is already known should stay valid when its window
+  moves to another Space.
+- **Not tested:** a real second Space or a full-screen window. There was only one
+  Space.
+
+## Switching to a window
+
+Present on macOS 27.2.1, but only looked up, **not called**:
+`_SLPSSetFrontProcessWithOptions`, `SLPSPostEventRecordTo`, `GetProcessForPID`.
+The usual order is to bring the process to the front with the window's id, make the
+window key, and then use `kAXRaiseAction`. Public `NSRunningApplication.activate()`
+is the fallback: it works on whole apps, and since macOS 14 the system may ignore it
+when the caller is not active.
+
+## Thumbnails
+
+`SCScreenshotManager` at 480 pixels wide took 49-134 ms per window, and listing the
+windows took another 95 ms. The panel must never wait for them.
+
+Others report serious problems with captures on macOS 27:
+
+- [AltTab #6216](https://github.com/lwouis/alt-tab-macos/issues/6216): the whole
+  interface lags on 27.2.1, the owner's version. The reporter had two displays.
+  WindowServer logged one "Could not find display 0x0" for each capture.
+- [AltTab #6232](https://github.com/lwouis/alt-tab-macos/issues/6232) and
+  [#6219](https://github.com/lwouis/alt-tab-macos/issues/6219): WindowServer hangs
+  and the user is logged out, on the 27.4 beta. Captures followed focus changes. The
+  cause looks like a fault in macOS and is not confirmed.
+
+Four captures on the owner's Mac logged no such error. That is a small sample, on
+one display.
+
+To check:
+
+```sh
+log show --last 60m --style compact --predicate \
+  'process == "WindowServer" AND eventMessage CONTAINS "Could not find display"'
+```

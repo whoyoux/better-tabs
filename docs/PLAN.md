@@ -1,0 +1,223 @@
+# Better Tabs: plan
+
+Tasks are in order. Take the first unchecked one. Decisions, budgets and working
+rules are in [AGENTS.md](../AGENTS.md); what macOS allows is in
+[MACOS-NOTES.md](MACOS-NOTES.md).
+
+| Stage | Result |
+| --- | --- |
+| 1. Skeleton | A signed app sits in the menu bar and has its one permission |
+| 2. Switching | A quick ⌘Tab jumps to the previous window |
+| 3. The panel | Holding ⌘ shows the tiles. **Usable every day from here** |
+| 4. Settings | A few options, and the app starts with the Mac |
+| 5. Signed release | A tag produces a notarized DMG on GitHub |
+| 6. Thumbnails | An optional preview of each window |
+| 7. Version 1.0 | Icon, edge cases, README, release |
+
+Stage 5 needs the owner once (task 5.2). Stage 6 does not depend on it, so carry
+on if that task is waiting.
+
+## How it works for the user
+
+```
+┌──────────────────────────────────────────────────────┐
+│            ▓▓▓▓▓▓▓▓▓▓                                │
+│   ┌────┐   ▓ ┌────┐ ▓   ┌────┐    ┌────┐    ┌────┐   │
+│   │ VS │   ▓ │ VS │ ▓   │ T3 │    │ Ch │    │ Ch │   │
+│   └────┘   ▓ └────┘ ▓   └────┘    └────┘    └─▁──┘   │  ▁ = minimized
+│  AppDele…  ▓README.m▓   Natywny   GitHub:   YouTube  │
+│  better-s… ▓better-t▓   przełąc…  whoyoux…           │
+│            ▓▓▓▓▓▓▓▓▓▓                                │
+│                                                      │
+│               README.md — better-tabs                │
+└──────────────────────────────────────────────────────┘
+```
+
+- **Tap ⌘Tab:** goes straight to the previous window. No panel flashes.
+- **Hold ⌘:** the panel appears after about 120 ms. Tab goes on, Shift+Tab goes
+  back, arrows move, and both ends wrap around. Releasing ⌘ switches. Escape
+  cancels.
+- **Order:** most recently used window first, like Windows. The second tile is
+  selected at the start.
+- **Mouse:** hovering selects and a click switches. The pointer counts only after
+  it has moved, so a panel that opens under it changes nothing.
+- **W** closes the selected window, **Q** quits its app. Both ask politely, so an
+  app can still show "Save changes?". A tile goes away only when its window does.
+- **Titles** take two lines. The app's name at the end is cut off, since the icon
+  already says it: "GitHub - Google Chrome" becomes "GitHub".
+- Tiles wrap into more rows, then get smaller. There is no scrolling.
+- The panel opens on the display with the active window.
+
+---
+
+## Stage 1: Skeleton
+
+- [x] **1.1 Repository.** After the owner accepts this plan: commit it, create the
+  public GitHub repo `whoyoux/better-tabs` with a short description, and push.
+  *Done when* the plan is visible on GitHub.
+- [ ] **1.2 Package.** `Package.swift` as in Better Stats, with targets
+  `BetterTabs`, `BetterTabsCore` and `BetterTabsCoreTests`. MIT `LICENSE`,
+  `.gitignore`.
+  *Done when* `swift build` and `swift test` pass.
+- [ ] **1.3 App bundle.** `build.sh` from Better Stats with new names. When
+  `SIGN_IDENTITY` is not set, use a local Developer ID certificate, then an Apple
+  Development one, and only then ad-hoc, with a warning that macOS will forget the
+  permission.
+  *Done when* the app has no Dock icon and
+  `codesign --verify --strict` passes.
+- [ ] **1.4 CI.** `.github/workflows/build.yml` from Better Stats: tests and an
+  ad-hoc build, no secrets, actions pinned to commit SHAs.
+  *Done when* the run is green on GitHub.
+- [ ] **1.5 Menu bar item and permission.** An icon with a menu: Settings (from
+  stage 4) and Quit. Without the Accessibility permission, show a small window
+  that says why it is needed, with one button that opens the right page of System
+  Settings. The app starts working as soon as it is granted, without a restart.
+  While it is missing, the menu says so.
+  *Done when* granting works from a clean state, and a rebuilt app keeps the
+  permission.
+
+## Stage 2: Switching
+
+- [ ] **2.1 Test windows.** `scripts/test-windows.swift`: a tiny app that opens
+  labelled windows on request (normal, minimized, dialog, one that asks before
+  closing, one that stops responding for 10 s) so that nothing is tested on the
+  owner's windows.
+  *Done when* two copies can run at once with several windows each.
+- [ ] **2.2 Switch to one window.** `WindowActivator`: brings exactly one window
+  to the front and gives it the keyboard, without pulling the app's other windows
+  along. Restores minimized windows and hidden apps, and follows windows to other
+  Spaces. Private call first, public fallback second.
+  *Done when* it works from the background on test windows in each of those
+  states, and keys typed right after land in the right window.
+  **This is the riskiest task: it was not tried while planning. If it does not
+  work well, stop and tell the owner before building on it.**
+- [ ] **2.3 Window list.** `WindowTracker` keeps the list from notifications:
+  apps starting, quitting, hiding and activating (`NSWorkspace`), and windows
+  opening, closing, getting focus, minimizing and changing title (`AXObserver`).
+  Finds windows on other Spaces at launch. Leaves out closed "ghost" windows,
+  tooltips, palettes and hidden tabs of native tab groups.
+  *Done when* the list matches what is really open for Chrome, VS Code, T3 Code,
+  Finder with tabs, Terminal with tabs, a full-screen window and a second Space,
+  and a frozen app delays nothing else.
+- [ ] **2.4 Recent order.** In `BetterTabsCore`: the order in which windows had
+  focus, however the user got there (⌘Tab, click, Dock, Mission Control). At launch
+  it starts from the stacking order on screen.
+  *Done when* unit tests cover it, including a window that closes while selected.
+- [ ] **2.5 The shortcut.** `HotKey`: an event tap for modifier keys only, and a
+  second one for other keys that is on only while ⌘ is held. Both on their own
+  thread. Comes back after macOS turns a tap off, and **removes both taps at once
+  when the permission is taken away**, because a leftover tap can block the
+  keyboard. Quitting or crashing returns the system switcher by itself.
+  *Done when* ⌘Tab 1 ms after ⌘ is caught 100 times out of 100, other ⌘ shortcuts
+  still work, revoking the permission leaves the keyboard working, and the
+  behaviour in a password field is written down.
+- [ ] **2.6 Quick switch.** Join the pieces: tapping ⌘Tab goes to the previous
+  window, tapping it again returns.
+  *Done when* it works between two windows of one app and between two apps, and
+  the time from releasing ⌘ is measured.
+
+## Stage 3: The panel
+
+- [ ] **3.1 Layout and snapshot mode.** Tile sizes, rows and shrinking as pure
+  functions in `BetterTabsCore`. A debug-only `-snapshot <folder>` argument renders
+  the panel to PNG with sample windows, in light and dark, with 1, 2, 7, 15 and 40
+  windows.
+  *Done when* the PNG files look right. Look at them after every task below.
+- [ ] **3.2 The panel.** A non-activating `NSPanel` above everything, also over
+  full-screen apps. Liquid Glass on macOS 26 and later, `NSVisualEffectView`
+  before. Icons are cached. Small marks for minimized windows and hidden apps.
+  Respects Reduce Transparency, Increase Contrast and Reduce Motion.
+  *Done when* it opens within the budget and never takes focus from the active
+  app.
+- [ ] **3.3 Keyboard.** Tab, Shift+Tab, arrows, Escape, releasing ⌘, holding Tab to
+  repeat, and the 120 ms delay. The state machine is in `BetterTabsCore`.
+  *Done when* unit tests cover every path, including ⌘ released before the panel
+  is drawn and the selected window closing by itself.
+- [ ] **3.4 Mouse.** Hover and click as described above, and a click outside
+  cancels.
+  *Done when* it works by hand and an unmoved pointer changes nothing.
+- [ ] **3.5 W and Q.** Close through the window's own close button, quit with
+  `terminate()`, never by force. Better Tabs keeps the panel open and moves the
+  selection to the next tile.
+  *Done when* both work on test windows, and a window that asks "Save changes?"
+  keeps its tile.
+- [ ] **3.6 Cost check.** `scripts/measure.sh` from Better Stats, plus times for
+  opening the panel and switching.
+  *Done when* the results are written below, the budgets in AGENTS.md are updated,
+  and **the owner has used it for a day** and said what feels wrong.
+
+## Stage 4: Settings
+
+- [ ] **4.1 Preferences.** Typed wrapper over `UserDefaults` with defaults in one
+  place. Changes apply at once.
+- [ ] **4.2 Settings window**, one page:
+  - Launch at login
+  - Shortcut: ⌘Tab or ⌥Tab
+  - Tile size: small, medium, large
+  - Show: minimized windows, other Spaces and full screen, hidden apps
+  - Version, a link to GitHub, and the state of the permission
+
+  *Done when* it opens in front although the app has no Dock icon, and every
+  option takes effect without a restart.
+- [ ] **4.3 Launch at login** with `SMAppService.mainApp`. Turned on once at the
+  first launch from `/Applications`, never for development builds. The switch
+  shows the real system state.
+  *Done when* the app starts by itself after logging out and in. Ask the owner to
+  confirm this one.
+
+## Stage 5: Signed release from GitHub
+
+Everything here already works in `whoyoux/better-stats`. Copy it and change the
+names.
+
+- [ ] **5.1 Scripts and workflow.** `setup-signing.sh` with its test, `release.sh`,
+  `release.yml` and `RELEASING.md`.
+  *Done when* the test passes and `release.sh --skip-notarization` makes a DMG that
+  opens and runs.
+- [ ] **5.2 Owner: create the certificate and the API key.** The same steps as for
+  Better Stats. Its private key was deleted from the Mac on purpose and GitHub never
+  shows secrets, so it cannot be reused. The API key can be, if the owner kept the
+  `.p8` file.
+  *Done when* `gh secret list --env release` shows the five names.
+- [ ] **5.3 First signed build.** After the owner agrees, tag `v0.1.0`.
+  *Done when* the DMG downloaded from GitHub passes `spctl` and
+  `stapler validate`, and replacing the local build with it does **not** ask for
+  the Accessibility permission again.
+
+## Stage 6: Thumbnails
+
+- [ ] **6.1 Switch in Settings**, off by default, with one sentence about what it
+  needs. Turning it on requests Screen Recording. If that is refused, the switch
+  goes back to off.
+  *Done when* the app with thumbnails off never asks and never loads
+  ScreenCaptureKit.
+- [ ] **6.2 Capture.** Only while the panel is open, one window at a time, small
+  images, starting with the selected window. Never in the background and never on
+  a focus change: that is where others see macOS 27 hang (see
+  [MACOS-NOTES.md](MACOS-NOTES.md#thumbnails)). The panel opens at once with icons
+  and images fade in. A capture that takes too long is dropped. The last image of
+  each window is kept while the app runs, within a fixed memory limit.
+  *Done when* opening the panel is as fast as with thumbnails off, and WindowServer
+  logs no display errors during a day of use.
+- [ ] **6.3 Tiles with images.** Larger tiles, the app icon in the corner, and an
+  icon alone when there is no image.
+  *Done when* the snapshots look right and memory is measured and written below.
+
+## Stage 7: Version 1.0
+
+- [ ] **7.1 App icon.** Show the owner two or three options first.
+- [ ] **7.2 Edge cases.** Two displays, one with its own Spaces, Stage Manager,
+  Mission Control open, a notched display if available, screen sharing, fast user
+  switching, waking from sleep, VoiceOver labels on tiles.
+- [ ] **7.3 Long run.** Leave the release build running for a day of normal work.
+  *Done when* CPU and memory are in budget, memory has not grown, and the shortcut
+  never stopped working.
+- [ ] **7.4 README.** Screenshots, install steps, why the permission is needed, and
+  a privacy note: no network requests, and keys are seen only while ⌘ is held.
+- [ ] **7.5 Release 1.0.0** after the owner tries the build and agrees.
+
+## Not in 1.0
+
+Browser tabs as tiles, searching, ⌘` for one app, window tiling, a list of
+excluded apps, themes, trackpad gestures, automatic updates, Intel Macs,
+translations.
