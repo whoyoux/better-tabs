@@ -31,6 +31,11 @@ struct Tile {
 
 /// The content of the panel: tiles, a highlight and the title of the selected window. Its views are kept and used again.
 final class SwitcherView: NSView {
+    var onHover: ((Int) -> Void)?
+    var onClick: ((Int) -> Void)?
+    /// Where the pointer was when the panel opened. Nil once it has moved.
+    var restingPointer: CGPoint?
+
     private(set) var layout = PanelLayout(count: 0, in: .zero)
     private var tiles: [Tile] = []
     private var tileViews: [TileView] = []
@@ -43,6 +48,7 @@ final class SwitcherView: NSView {
         footer.lineBreakMode = .byTruncatingMiddle
         addSubview(highlight)
         addSubview(footer)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeAlways, .inVisibleRect], owner: self))
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -87,6 +93,29 @@ final class SwitcherView: NSView {
         text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         footer.attributedStringValue = text
     }
+
+    // MARK: - Mouse
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+
+    /// The panel can open right under the pointer, so only a pointer that moves selects anything.
+    override func mouseMoved(with event: NSEvent) {
+        if let start = restingPointer {
+            let place = NSEvent.mouseLocation
+            guard hypot(place.x - start.x, place.y - start.y) > 3 else { return }
+            restingPointer = nil
+        }
+        if let index = tile(under: event) { onHover?(index) }
+    }
+
+    override func mouseDown(with event: NSEvent) {} // Otherwise mouseUp would not come.
+
+    override func mouseUp(with event: NSEvent) {
+        if let index = tile(under: event) { onClick?(index) }
+    }
+
+    private func tile(under event: NSEvent) -> Int? { layout.tile(at: convert(event.locationInWindow, from: nil)) }
 }
 
 private final class TileView: NSView {

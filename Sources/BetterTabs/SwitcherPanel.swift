@@ -40,7 +40,9 @@ final class SwitcherPanel: NSPanel {
         let origin = CGPoint(x: (area.midX - layout.size.width / 2).rounded(), y: (area.midY - layout.size.height / 2).rounded())
         setFrame(CGRect(origin: origin, size: layout.size), display: false)
         content.show(tiles, layout: layout, selected: selected)
-        if !isVisible { orderFrontRegardless() }
+        guard !isVisible else { return }
+        content.restingPointer = NSEvent.mouseLocation
+        orderFrontRegardless()
     }
 
     /// Both kinds turn solid by themselves when Reduce Transparency is on.

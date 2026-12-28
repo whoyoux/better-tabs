@@ -13,6 +13,7 @@ final class Switcher {
     private var opening = 0
     /// Runs only while the switcher is open.
     private var modifierCheck: Timer?
+    private var clickMonitor: Any?
 
     /// A quick ⌘Tab is over before this, and then the panel would only flash.
     private static let panelDelay = DispatchTimeInterval.milliseconds(120)
@@ -22,6 +23,8 @@ final class Switcher {
     func start() -> Bool {
         guard hotKey.start() else { return false }
         tracker.onChange = { [weak self] in self?.windowsChanged() }
+        panel.content.onHover = { [weak self] in self?.hover($0) }
+        panel.content.onClick = { [weak self] in self?.click($0) }
         tracker.start()
         panel.prepare()
         return true
@@ -80,6 +83,13 @@ final class Switcher {
 
     private func showPanel() {
         guard let selection else { return }
+        if clickMonitor == nil {
+            // Sees only clicks in other apps. They still get the click.
+            clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]) { [weak self] _ in
+                self?.close()
+                self?.hotKey.close()
+            }
+        }
         let start = ContinuousClock.now
         panel.show(selection.windows.map(tile), selected: selection.index)
         CATransaction.flush()
@@ -88,6 +98,18 @@ final class Switcher {
 
     private func selectionChanged() {
         if let selection, panel.isVisible { panel.content.select(selection.index) }
+    }
+
+    private func hover(_ index: Int) {
+        guard let selection, selection.index != index else { return }
+        self.selection?.select(index)
+        selectionChanged()
+    }
+
+    private func click(_ index: Int) {
+        selection?.select(index)
+        choose()
+        hotKey.close()
     }
 
     private func choose() {
@@ -100,6 +122,8 @@ final class Switcher {
     private func close() {
         selection = nil
         modifierCheck?.invalidate()
+        clickMonitor.map(NSEvent.removeMonitor)
+        clickMonitor = nil
         panel.orderOut(nil)
     }
 

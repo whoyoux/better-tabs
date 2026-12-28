@@ -164,9 +164,11 @@ on if that task is waiting.
   Checked, also from the outside with `scripts/test-switching.sh --panel`. While a
   key is held down the selection stops at the end instead of going around. In case
   macOS does not report that ⌘ was released, an open switcher looks twice a second.
-- [ ] **3.4 Mouse.** Hover and click as described above, and a click outside
+- [x] **3.4 Mouse.** Hover and click as described above, and a click outside
   cancels.
   *Done when* it works by hand and an unmoved pointer changes nothing.
+  Checked with synthetic mouse events. The pointer has to move more than 3 points,
+  so a shaken desk selects nothing.
 - [ ] **3.5 W and Q.** Close through the window's own close button, quit with
   `terminate()`, never by force. Better Tabs keeps the panel open and moves the
   selection to the next tile.

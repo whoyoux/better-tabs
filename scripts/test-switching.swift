@@ -45,6 +45,10 @@ final class TestApp: @unchecked Sendable {
         return nil
     }
 
+    func events(after start: Double) -> [String] {
+        lock.withLock { lines.filter { $0.time > start }.map { "\($0.time) \($0.text)" } }
+    }
+
     /// The window that has the keyboard, according to the last report.
     private var keyWindow: String? {
         let last = lock.withLock { lines.last { $0.text.hasPrefix("key ") || $0.text.hasPrefix("nokey ") } }
@@ -61,6 +65,14 @@ final class TestApp: @unchecked Sendable {
             usleep(5000)
         }
         usleep(400_000) // Better Tabs waits for things to calm down before it looks
+    }
+
+    /// A place near the bottom left corner of a window.
+    func corner(_ label: String) -> CGPoint {
+        let number = lock.withLock { lines.last { $0.text.hasPrefix("window \(label) ") } }!.text.split(separator: " ").last!
+        let windows = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(number)!) as! [[String: Any]]
+        let bounds = CGRect(dictionaryRepresentation: windows[0][kCGWindowBounds as String] as! CFDictionary)!
+        return CGPoint(x: bounds.minX + 30, y: bounds.maxY - 30)
     }
 
     func quit() { send("quit") }
@@ -111,6 +123,21 @@ var panel: CGRect? {
         $0[kCGWindowOwnerName as String] as? String == "Better Tabs" && $0[kCGWindowLayer as String] as? Int == Int(NSWindow.Level.popUpMenu.rawValue)
     }
     return (window?[kCGWindowBounds as String]).flatMap { CGRect(dictionaryRepresentation: $0 as! CFDictionary) }
+}
+
+/// The middle of a tile in the first row, for the default size.
+func tile(_ index: Int) -> CGPoint {
+    let panel = panel ?? .zero
+    return CGPoint(x: panel.minX + 16 + CGFloat(index) * 136 + 66, y: panel.minY + 70)
+}
+
+/// With ⌘ held, like in real use.
+func mouse(_ type: CGEventType, at place: CGPoint) {
+    let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: place, mouseButton: .left)!
+    event.flags = .maskCommand
+    event.post(tap: .cghidEventTap)
+    usleep(30_000)
+    pausedAt = now() // This was not the user.
 }
 
 /// Presses ⌘Tab and keeps holding ⌘ until the panel is there.
@@ -191,8 +218,9 @@ if CommandLine.arguments.contains("--panel") {
     var opened = now()
     openPanel()
     check(panel != nil, "holding ⌘ shows the panel")
-    check(banana.wait("nokey", after: opened, timeout: 0.1) == nil && banana.wait("inactive", after: opened, timeout: 0.1) == nil,
-          "the active app keeps the keyboard")
+    // Failed once in about 20 runs, for an unknown reason. So it says what happened.
+    let events = banana.events(after: opened)
+    check(events.isEmpty, "the active app keeps the keyboard" + (events.isEmpty ? "" : ": \(events), opened at \(opened)"))
     expect(apple, "green", after: letGo(), "releasing ⌘ switches")
     check(panel == nil, "and the panel is gone")
 
@@ -225,6 +253,41 @@ if CommandLine.arguments.contains("--panel") {
     usleep(200_000)
     check(panel != nil && panel!.width <= width, "the panel stays when the selected window closes by itself")
     expect(apple, "green", after: letGo(), "and the next window is selected")
+
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    let pointer = CGEvent(source: nil)!.location
+    openPanel()
+    let red = tile(2)
+    press(escape, .maskCommand)
+    _ = letGo()
+    CGWarpMouseCursorPosition(red) // Moves the pointer without telling anyone.
+    openPanel()
+    expect(apple, "green", after: letGo(), "a pointer that does not move selects nothing")
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    mouse(.mouseMoved, at: tile(1))
+    mouse(.mouseMoved, at: tile(2))
+    expect(apple, "red", after: letGo(), "hovering selects")
+    use((apple, "red"), (apple, "green"), (banana, "one"))
+    openPanel()
+    let clicked = now()
+    mouse(.leftMouseDown, at: tile(2))
+    mouse(.leftMouseUp, at: tile(2))
+    check(apple.wait("key red", after: clicked, timeout: 1) != nil && panel == nil, "a click switches at once")
+    let released = letGo()
+    check(apple.wait("nokey", after: released, timeout: 0.3) == nil, "and releasing ⌘ afterwards does nothing")
+    use((banana, "one"))
+    openPanel()
+    let outside = banana.corner("one")
+    check(panel?.contains(outside) == false, "there is a place to click outside the panel")
+    let missed = now()
+    mouse(.leftMouseDown, at: outside)
+    mouse(.leftMouseUp, at: outside)
+    check(panel == nil, "a click outside closes the panel")
+    _ = letGo()
+    check(banana.wait("nokey", after: missed, timeout: 0.3) == nil, "and nothing is switched")
+    CGWarpMouseCursorPosition(pointer)
+    pausedAt = now()
 
     apple.send("fullscreen green")
     apple.wait("fullscreen green", timeout: 4)
