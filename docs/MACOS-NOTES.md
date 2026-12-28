@@ -10,6 +10,13 @@ one Space. `scripts/probe-windows.swift` repeats the read-only checks.
 | Accessibility | Catching ⌘Tab, reading titles, switching to one window | First launch |
 | Screen Recording | Thumbnails only | When the user turns them on |
 
+**The name changed.** macOS 27 calls the first one "Device Control and Data Access"
+in System Settings. Older versions call it "Accessibility", like the API. The app
+does not name it, and opens the right page instead:
+`x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility`.
+macOS adds the app to that list only after `AXIsProcessTrustedWithOptions` has shown
+its question.
+
 Titles come from the Accessibility API, so they do not need Screen Recording.
 `CGWindowListCopyWindowInfo` returns titles only with Screen Recording: do not rely
 on it for them. Chrome's title was also longer through Accessibility (125 characters
@@ -27,11 +34,19 @@ signature:
 | Ad-hoc | hash of the code | **Lost with every build** |
 
 Checked by verifying a locally signed file against the requirement of the
-published Better Stats release. Not checked with a real permission.
+published Better Stats release. With a real permission, only a rebuild with
+Developer ID was tried, and it was kept.
 
 The owner's local Developer ID certificate cannot sign after **1 February 2027**.
 Local builds then fall back to Apple Development, and the permission has to be
 granted once more.
+
+## Building
+
+Xcode 27.3 records the oldest supported macOS (15.0) as the SDK version when it
+builds a Swift package. Xcode 26.6 on GitHub records the real one. macOS uses this
+number to decide whether an app gets the current look, so `build.sh` sets it and
+stops if it is wrong. `swift run` does not have the fix.
 
 ## Catching ⌘Tab
 

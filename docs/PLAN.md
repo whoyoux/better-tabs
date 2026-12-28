@@ -68,13 +68,19 @@ on if that task is waiting.
 - [ ] **1.4 CI.** `.github/workflows/build.yml` from Better Stats: tests and an
   ad-hoc build, no secrets, actions pinned to commit SHAs.
   *Done when* the run is green on GitHub.
-- [ ] **1.5 Menu bar item and permission.** An icon with a menu: Settings (from
+- [x] **1.5 Menu bar item and permission.** An icon with a menu: Settings (from
   stage 4) and Quit. Without the Accessibility permission, show a small window
   that says why it is needed, with one button that opens the right page of System
   Settings. The app starts working as soon as it is granted, without a restart.
   While it is missing, the menu says so.
   *Done when* granting works from a clean state, and a rebuilt app keeps the
   permission.
+
+  *Checked* on macOS 27.2.1: the owner granted it from a clean state, the window
+  closed by itself without a restart, and the rebuilt app still had it. The menu,
+  the warning icon and quitting were tried on a copy without the permission. The
+  app uses 11 MB. Taking the permission away while the app runs was not tried:
+  task 2.5 does that.
 
 ## Stage 2: Switching
 
@@ -119,9 +125,9 @@ on if that task is waiting.
 ## Stage 3: The panel
 
 - [ ] **3.1 Layout and snapshot mode.** Tile sizes, rows and shrinking as pure
-  functions in `BetterTabsCore`. A debug-only `-snapshot <folder>` argument renders
-  the panel to PNG with sample windows, in light and dark, with 1, 2, 7, 15 and 40
-  windows.
+  functions in `BetterTabsCore`. Extend the debug-only `-snapshot <folder>` argument,
+  which already draws the permission window: render the panel to PNG with sample
+  windows, in light and dark, with 1, 2, 7, 15 and 40 windows.
   *Done when* the PNG files look right. Look at them after every task below.
 - [ ] **3.2 The panel.** A non-activating `NSPanel` above everything, also over
   full-screen apps. Liquid Glass on macOS 26 and later, `NSVisualEffectView`
