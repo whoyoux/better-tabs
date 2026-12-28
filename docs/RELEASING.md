@@ -15,6 +15,9 @@ signature, Apple's notarization, and a public release with a DMG, a ZIP and
 checksums. The version comes from the tag. Tags must look like `v1.0.0` and point
 to a commit on `main`. Versions below 1.0 are marked as pre-releases.
 
+Then replace the generated list of changes with a few sentences for users:
+`gh release edit v1.0.0 --notes-file <file>`.
+
 If it fails before publishing, fix the cause and use **Re-run jobs** when the code
 did not change. Otherwise use a new version number: do not move a tag that people
 may already have.
