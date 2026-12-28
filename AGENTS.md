@@ -24,6 +24,7 @@ Do not reopen these without asking the owner.
 | Not wanted | ⌘` for one app, typing to filter, and anything else that smells of bloat. |
 | Chrome | Separate windows are separate tiles. Browser tabs are not listed. |
 | Menu bar | Always has an icon. |
+| App icon | Two windows, graphite with an orange title bar. The owner did not like violet. |
 | Launch at login | On by default, can be turned off in Settings. |
 | Repository | `whoyoux/better-tabs`, public. |
 | Releases | Signed with the owner's developer account, the same way as `whoyoux/better-stats`. |

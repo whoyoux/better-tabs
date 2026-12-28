@@ -71,8 +71,8 @@ enum Snapshots {
         backdrop.level = NSWindow.Level(NSWindow.Level.popUpMenu.rawValue - 1)
         let picture = NSImage(size: area.size, flipped: false) { bounds in
             let colors: [NSColor] = appearance == "dark"
-                ? [NSColor(red: 0.07, green: 0.05, blue: 0.17, alpha: 1), NSColor(red: 0.30, green: 0.20, blue: 0.62, alpha: 1)]
-                : [NSColor(red: 0.80, green: 0.76, blue: 1.00, alpha: 1), NSColor(red: 0.97, green: 0.90, blue: 0.96, alpha: 1)]
+                ? [NSColor(red: 0.09, green: 0.10, blue: 0.11, alpha: 1), NSColor(red: 0.29, green: 0.31, blue: 0.34, alpha: 1)]
+                : [NSColor(red: 0.78, green: 0.81, blue: 0.85, alpha: 1), NSColor(red: 0.98, green: 0.93, blue: 0.86, alpha: 1)]
             NSGradient(colors: colors)?.draw(in: bounds, angle: 35)
             return true
         }

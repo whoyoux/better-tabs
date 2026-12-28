@@ -267,10 +267,9 @@ names.
 
 ## Stage 7: Version 1.0
 
-- [ ] **7.1 App icon.** Show the owner two or three options first.
-  *Still open:* the owner's choice. Until then the app has option 2, two windows, which
-  is the clearest one at 16 pixels. To change it, replace `assets/icon.svg` and run
-  `swift scripts/make-icon.swift`.
+- [x] **7.1 App icon.** Show the owner two or three options first.
+  The owner chose two windows, in graphite with an orange title bar. To change it, edit
+  `assets/icon.svg` and run `swift scripts/make-icon.swift`.
 - [ ] **7.2 Edge cases.** Two displays, one with its own Spaces, Stage Manager,
   Mission Control open, a notched display if available, screen sharing, fast user
   switching, waking from sleep, VoiceOver labels on tiles.
