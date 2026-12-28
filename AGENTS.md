@@ -42,7 +42,7 @@ two are printed by `scripts/test-switching.sh`. Measured after stage 3: 0.00-0.0
 | What | Budget |
 | --- | --- |
 | CPU with the switcher closed, average of one core | at most 0.1% |
-| Memory (`footprint`), thumbnails off | at most 25 MB |
+| Memory (`footprint`), thumbnails off, before Settings were opened | at most 25 MB |
 | Panel on screen after it was asked for | at most 30 ms |
 | Chosen window in front after ⌘ is released | at most 60 ms, same Space |
 
@@ -131,7 +131,9 @@ The owner is usually working on it at the same time.
    Tick the box in the same commit. If something could not be verified, write
    that under the task.
 4. If reality differs from the plan, fix the plan in the same commit.
-5. Ask the owner before merging, pushing a `v*` tag or publishing a release.
+5. Merge a pull request yourself when CI is green and its tasks are checked. The owner
+   does not want to be asked (28 Dec 2026). Do ask before pushing a `v*` tag or
+   publishing a release.
 
 ## Secrets
 

@@ -7,7 +7,11 @@ import Testing
 
     @Test(arguments: PanelLayout.TileSize.allCases, [1, 2, 7, 15, 40, 90])
     func everythingFits(size: PanelLayout.TileSize, count: Int) {
-        let layout = PanelLayout(count: count, in: screen, tileSize: size)
+        everythingFits(PanelLayout(count: count, in: screen, tileSize: size), count: count)
+        everythingFits(PanelLayout(count: count, in: screen, tileSize: size, thumbnails: true), count: count)
+    }
+
+    private func everythingFits(_ layout: PanelLayout, count: Int) {
         #expect(layout.tiles.count == count)
         #expect(layout.size.width <= screen.width)
         #expect(layout.size.height <= screen.height)
@@ -23,7 +27,13 @@ import Testing
     @Test func usesOneRowWhenItFits() {
         let layout = PanelLayout(count: 7, in: screen)
         #expect(Set(layout.tiles.map(\.minY)).count == 1)
-        #expect(layout.iconSide == 72)
+        #expect(layout.picture.width == 72)
+    }
+
+    @Test func thumbnailsHaveTheShapeOfADisplay() {
+        let layout = PanelLayout(count: 7, in: screen, thumbnails: true)
+        #expect(layout.picture == CGSize(width: 200, height: 125))
+        #expect(PanelLayout(count: 40, in: screen, thumbnails: true).picture.width < 200)
     }
 
     @Test func rowsAreAboutEqual() {
@@ -33,8 +43,8 @@ import Testing
     }
 
     @Test func shrinksOnlyWhenItHasTo() {
-        #expect(PanelLayout(count: 40, in: screen).iconSide == 72)
-        #expect(PanelLayout(count: 90, in: screen).iconSide < 72)
+        #expect(PanelLayout(count: 40, in: screen).picture.width == 72)
+        #expect(PanelLayout(count: 90, in: screen).picture.width < 72)
     }
 
     @Test func findsTheTileUnderThePointer() {

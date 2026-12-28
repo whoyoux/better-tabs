@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Bindable var preferences: Preferences
     let loginItem: LoginItem
     let permission: AccessibilityPermission
+    let capturePermission: CapturePermission
 
     var body: some View {
         Form {
@@ -24,11 +25,24 @@ struct SettingsView: View {
                     Text("⌘ Tab").tag(Preferences.Shortcut.command)
                     Text("⌥ Tab").tag(Preferences.Shortcut.option)
                 }
-                Picker("Icon size", selection: $preferences.tileSize) {
+                Picker("Size", selection: $preferences.tileSize) {
                     ForEach(PanelLayout.TileSize.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
                 }
             } footer: {
                 if preferences.shortcut == .option { FooterText("⌘ Tab opens the app switcher of macOS.") }
+            }
+            Section {
+                Toggle("Show window contents", isOn: $preferences.showsThumbnails)
+                    .onChange(of: preferences.showsThumbnails) { _, isOn in if isOn { capturePermission.request() } }
+                if preferences.showsThumbnails, !capturePermission.isGranted {
+                    Button("Open System Settings…") { NSWorkspace.shared.open(Self.capturePermission) }
+                }
+            } footer: {
+                FooterText(
+                    preferences.showsThumbnails && !capturePermission.isGranted
+                        ? "macOS does not allow this yet. Turn on Better Tabs in System Settings, then open it again."
+                        : "Needs one more permission. Pictures are taken only while the switcher is open, and never leave your Mac."
+                )
             }
             Section("Also show") {
                 Toggle("Minimized windows", isOn: $preferences.filter.minimized)
@@ -54,7 +68,10 @@ struct SettingsView: View {
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
         // The user may come back from System Settings.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
+            capturePermission.refresh()
+        }
     }
 
     private var loginHint: String? {
@@ -65,6 +82,7 @@ struct SettingsView: View {
         }
     }
 
+    private static let capturePermission = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
     private static let repository = URL(string: "https://github.com/whoyoux/better-tabs")!
 
     private static var version: String {

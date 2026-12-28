@@ -6,7 +6,7 @@ import Observation
     /// Changing these names loses what users have saved. They also work for one launch, for example:
     /// `-shortcut option -tileSize large`
     private enum Key: String {
-        case shortcut, tileSize, showsMinimized, showsOtherSpaces, showsHiddenApps
+        case shortcut, tileSize, showsThumbnails, showsMinimized, showsOtherSpaces, showsHiddenApps
     }
 
     public enum Shortcut: String, CaseIterable, Sendable {
@@ -20,6 +20,10 @@ import Observation
     }
     public var tileSize: PanelLayout.TileSize {
         didSet { if tileSize != oldValue { save(tileSize.rawValue, as: .tileSize) } }
+    }
+    /// Whether tiles show pictures of the windows. Needs one more permission, so it is off by default.
+    public var showsThumbnails: Bool {
+        didSet { if showsThumbnails != oldValue { save(showsThumbnails, as: .showsThumbnails) } }
     }
     /// Which windows the switcher shows.
     public var filter: WindowFilter {
@@ -39,6 +43,7 @@ import Observation
         // Anything missing or unknown, for example from a later version, becomes the default.
         shortcut = defaults.string(forKey: Key.shortcut.rawValue).flatMap(Shortcut.init) ?? .command
         tileSize = defaults.string(forKey: Key.tileSize.rawValue).flatMap(PanelLayout.TileSize.init) ?? .medium
+        showsThumbnails = defaults.bool(forKey: Key.showsThumbnails.rawValue)
         filter = WindowFilter(minimized: bool(.showsMinimized), otherSpaces: bool(.showsOtherSpaces), hiddenApps: bool(.showsHiddenApps))
     }
 

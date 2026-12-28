@@ -5,6 +5,7 @@ import OSLog
 /// Joins the shortcut, the list of windows, the panel and the switch itself.
 final class Switcher {
     private let preferences: Preferences
+    private let capturePermission: CapturePermission
     private let tracker = WindowTracker()
     private let panel = SwitcherPanel()
     private lazy var hotKey = HotKey { [weak self] in self?.handle($0) }
@@ -16,12 +17,20 @@ final class Switcher {
     private var modifierCheck: Timer?
     private var clickMonitor: Any?
 
+    private let camera = WindowCamera()
+    /// Pictures from earlier, shown until there are new ones.
+    private var thumbnails = RecentCache<CGWindowID, CGImage>(limit: 16 << 20)
+    /// Decided when the panel opens, and nil while it is closed.
+    private var showsThumbnails: Bool?
+
     /// A quick ⌘Tab is over before this, and then the panel would only flash.
     private static let panelDelay = DispatchTimeInterval.milliseconds(120)
     private static let log = Logger(subsystem: "dev.whxx.bettertabs", category: "switcher")
 
-    init(preferences: Preferences) {
+    init(preferences: Preferences, capturePermission: CapturePermission) {
         self.preferences = preferences
+        self.capturePermission = capturePermission
+        if preferences.showsThumbnails { capturePermission.refresh() }
         followShortcut()
     }
 
@@ -110,9 +119,26 @@ final class Switcher {
             }
         }
         let start = ContinuousClock.now
-        panel.show(selection.windows.map(tile), selected: selection.index, tileSize: preferences.tileSize)
+        let isOpening = showsThumbnails == nil
+        let withThumbnails = showsThumbnails ?? (preferences.showsThumbnails && capturePermission.isGranted)
+        showsThumbnails = withThumbnails
+        panel.show(selection.windows.map(tile), selected: selection.index, tileSize: preferences.tileSize, thumbnails: withThumbnails)
         CATransaction.flush()
         Self.log.debug("panel with \(selection.windows.count, privacy: .public) tiles in \(start.duration(to: .now) / .milliseconds(1), privacy: .public) ms")
+        if isOpening, withThumbnails { takePictures(for: selection) }
+    }
+
+    /// The selected window first, then the ones after it.
+    private func takePictures(for selection: Selection) {
+        let known = Set(tracker.list.windows.map(\.id))
+        thumbnails.removeAll { !known.contains($0) }
+        let order = (selection.windows[selection.index...] + selection.windows[..<selection.index]).map(\.id)
+        let picture = panel.content.layout.picture, scale = panel.backingScaleFactor
+        camera.takePictures(of: order, size: CGSize(width: picture.width * scale, height: picture.height * scale)) { [weak self] id, image in
+            guard let self else { return }
+            thumbnails.store(image, for: id, cost: image.bytesPerRow * image.height)
+            if let index = self.selection?.windows.firstIndex(where: { $0.id == id }) { panel.content.setThumbnail(image, at: index) }
+        }
     }
 
     private func selectionChanged() {
@@ -143,6 +169,8 @@ final class Switcher {
         modifierCheck?.invalidate()
         clickMonitor.map(NSEvent.removeMonitor)
         clickMonitor = nil
+        camera.stop()
+        showsThumbnails = nil
         panel.orderOut(nil)
     }
 
@@ -150,7 +178,8 @@ final class Switcher {
         let app = tracker.apps[window.app]
         let names = app?.names ?? []
         return Tile(
-            icon: app?.icon, title: WindowTitle.short(window.title, appNames: names), appName: names.first ?? "",
+            icon: app?.icon, thumbnail: showsThumbnails == true ? thumbnails[window.id] : nil,
+            title: WindowTitle.short(window.title, appNames: names), appName: names.first ?? "",
             state: window.isMinimized ? .minimized : tracker.list.hiddenApps.contains(window.app) ? .hidden : .normal
         )
     }

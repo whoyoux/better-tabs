@@ -5,9 +5,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let preferences = Preferences()
     private let loginItem = LoginItem()
     private let permission = AccessibilityPermission()
-    private lazy var switcher = Switcher(preferences: preferences)
+    private let capturePermission = CapturePermission()
+    private lazy var switcher = Switcher(preferences: preferences, capturePermission: capturePermission)
     private lazy var permissionWindow = PermissionWindow(permission: permission)
-    private lazy var settingsWindow = SettingsWindow(preferences: preferences, loginItem: loginItem, permission: permission)
+    private lazy var settingsWindow = SettingsWindow(
+        preferences: preferences, loginItem: loginItem, permission: permission, capturePermission: capturePermission
+    )
     private lazy var statusItem = StatusItem(
         permission: permission,
         askForPermission: { [weak self] in self?.permissionWindow.show() },
