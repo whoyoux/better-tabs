@@ -269,8 +269,9 @@ names.
 ## Stage 7: Version 1.0
 
 - [x] **7.1 App icon.** Show the owner two or three options first.
-  The owner chose two windows, in graphite with an orange title bar. To change it, edit
-  `assets/icon.svg` and run `swift scripts/make-icon.swift`.
+  The owner chose two windows, in graphite with an orange title bar. Both files in
+  `assets` come from [Better IconKit](https://github.com/whoyoux/better-iconkit): in that
+  repository run `better-iconkit export examples/graphite/icons/better-tabs.svg --out out --for mac`.
 - [ ] **7.2 Edge cases.** Two displays, one with its own Spaces, Stage Manager,
   Mission Control open, a notched display if available, screen sharing, fast user
   switching, waking from sleep, VoiceOver labels on tiles.
